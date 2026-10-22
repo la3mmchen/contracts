@@ -272,7 +272,9 @@ const Index = () => {
         contract.description?.toLowerCase().includes(searchLower) ||
         contract.tags?.some(tag => tag.toLowerCase().includes(searchLower)) ||
         contract.notes?.toLowerCase().includes(searchLower) ||
-        contract.familyMember?.toLowerCase().includes(searchLower)
+        contract.familyMember?.toLowerCase().includes(searchLower) ||
+        // Effective Paperless tag: custom tag, or the default c:<short-uuid>
+        (contract.paperlessTag?.trim() || `c:${contract.id.substring(0, 8)}`).toLowerCase().includes(searchLower)
       );
     }
 
