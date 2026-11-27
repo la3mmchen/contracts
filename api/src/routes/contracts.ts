@@ -27,7 +27,7 @@ contractRoutes.get('/', async (req: Request, res: Response) => {
 });
 
 // GET /api/contracts/:id - Get contract by ID
-contractRoutes.get('/:id', async (req: Request, res: Response) => {
+contractRoutes.get('/:id', async (req: Request<{ id: string }>, res: Response) => {
   try {
     const { id } = req.params;
     const contract = await contractService.getContractById(id);
@@ -93,7 +93,7 @@ contractRoutes.post('/', async (req: Request, res: Response) => {
 });
 
 // PUT /api/contracts/:id - Update contract
-contractRoutes.put('/:id', async (req: Request, res: Response) => {
+contractRoutes.put('/:id', async (req: Request<{ id: string }>, res: Response) => {
   try {
     const { id } = req.params;
     const updateData: Partial<Contract> = req.body;
@@ -111,7 +111,7 @@ contractRoutes.put('/:id', async (req: Request, res: Response) => {
 });
 
 // DELETE /api/contracts/:id - Delete contract
-contractRoutes.delete('/:id', async (req: Request, res: Response) => {
+contractRoutes.delete('/:id', async (req: Request<{ id: string }>, res: Response) => {
   try {
     const { id } = req.params;
     const deleted = await contractService.deleteContract(id);
@@ -270,7 +270,7 @@ contractRoutes.get('/export/json', async (req: Request, res: Response) => {
 });
 
 // GET /api/contracts/:id/export/markdown - Export single contract to Markdown
-contractRoutes.get('/:id/export/markdown', async (req: Request, res: Response) => {
+contractRoutes.get('/:id/export/markdown', async (req: Request<{ id: string }>, res: Response) => {
   try {
     const { id } = req.params;
     const contract = await contractService.getContractById(id);

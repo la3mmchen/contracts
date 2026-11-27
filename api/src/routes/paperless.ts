@@ -36,7 +36,7 @@ paperlessRoutes.delete('/cache', (req: Request, res: Response) => {
 });
 
 // GET /api/paperless/documents/:contractId - Get documents for a contract
-paperlessRoutes.get('/documents/:contractId', async (req: Request, res: Response) => {
+paperlessRoutes.get('/documents/:contractId', async (req: Request<{ contractId: string }>, res: Response) => {
   try {
     if (!paperlessService.isConfigured()) {
       return res.status(503).json({
@@ -60,7 +60,7 @@ paperlessRoutes.get('/documents/:contractId', async (req: Request, res: Response
 
 // GET /api/paperless/discover/:contractId - Suggest likely-related documents
 // via full-text search, excluding those already linked by tag/correspondent.
-paperlessRoutes.get('/discover/:contractId', async (req: Request, res: Response) => {
+paperlessRoutes.get('/discover/:contractId', async (req: Request<{ contractId: string }>, res: Response) => {
   try {
     if (!paperlessService.isConfigured()) {
       return res.status(503).json({

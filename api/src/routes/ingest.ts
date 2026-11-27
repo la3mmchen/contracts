@@ -23,9 +23,9 @@ const ingestDocumentSchema = z
     tags: z.array(z.string().trim().min(1)).optional(),
     // Optional passthroughs that map cleanly onto a Contract.
     notes: z.string().optional(),
-    documentLink: z.string().url().optional(),
+    documentLink: z.url().optional(),
   })
-  .passthrough();
+  .loose();
 
 export type IngestDocumentPayload = z.infer<typeof ingestDocumentSchema>;
 
@@ -48,7 +48,7 @@ ingestRoutes.post('/document', async (req: Request, res: Response) => {
   if (!parsed.success) {
     return res.status(400).json({
       error: 'Invalid ingest payload',
-      details: parsed.error.flatten(),
+      details: z.flattenError(parsed.error),
     });
   }
 
