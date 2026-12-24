@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { LIST_PATH } from '@/lib/overview';
 import { Button } from '@/components/ui/button';
 
 const NotFound = () => (
@@ -8,7 +9,7 @@ const NotFound = () => (
       <p className="text-sm text-muted-foreground">This address does not exist.</p>
     </div>
     <Button asChild>
-      <Link to="/">Back to contracts</Link>
+      <Link to={LIST_PATH}>Back to contracts</Link>
     </Button>
   </div>
 );

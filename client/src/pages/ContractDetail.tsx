@@ -8,8 +8,9 @@ import { usePaperlessDocuments } from '@/hooks/usePaperlessDocuments';
 import { useDocumentLinks } from '@/hooks/useReview';
 import { getFrequencyDisplayName } from '@/config/frequencies';
 import { filterContracts, getActiveFilters, parseFilters, serializeFilters } from '@/lib/contractFilters';
-import { formatCurrency } from '@/lib/currencyFormatter';
+import { isIncome } from '@/lib/cost';
 import { daysUntil, formatDate } from '@/lib/dates';
+import { LIST_PATH } from '@/lib/overview';
 import { shouldIgnoreShortcut } from '@/lib/keyboard';
 import { formatRelativeTime } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -18,11 +19,14 @@ import { DataQualityScore } from '@/components/DataQualityScore';
 import { NotesSection } from '@/components/NotesSection';
 import { PaperlessDocuments } from '@/components/PaperlessDocuments';
 import { ContractActionsMenu } from '@/components/contracts/ContractActionsMenu';
+import { ContractAmount } from '@/components/contracts/ContractAmount';
 import { CategoryChip, ContractFlags } from '@/components/contracts/ContractChips';
 import { EndDate } from '@/components/contracts/EndDate';
 import { ConnectionsPanel } from '@/components/detail/ConnectionsPanel';
+import { CoversPanel } from '@/components/detail/CoversPanel';
 import { DetailsPanel } from '@/components/detail/DetailsPanel';
 import { InlineEdit } from '@/components/detail/InlineEdit';
+import { TermsPanel } from '@/components/detail/TermsPanel';
 
 const Fact = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div className="min-w-0 bg-card px-4 py-3">
@@ -41,7 +45,8 @@ const isEnding = (contract: Contract) => {
 const ContractDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { search } = useLocation();
+  const { search, state } = useLocation();
+  const fromOverview = (state as { from?: string } | null)?.from === 'overview';
   const { contracts, loading, updateContract } = useContracts();
   const { openEdit } = useContractDialogs();
   const contract = contracts.find((c) => c.id === id);
@@ -54,8 +59,8 @@ const ContractDetail = () => {
   const filters = useMemo(() => parseFilters(new URLSearchParams(search)), [search]);
   const siblings = useMemo(() => filterContracts(contracts, filters), [contracts, filters]);
   const index = siblings.findIndex((c) => c.id === id);
-  const goTo = useCallback((target?: Contract) => target && navigate({ pathname: `/contract/${target.id}`, search }), [navigate, search]);
-  const backToList = useCallback(() => navigate({ pathname: '/', search }), [navigate, search]);
+  const goTo = useCallback((target?: Contract) => target && navigate({ pathname: `/contract/${target.id}`, search }, { state }), [navigate, search, state]);
+  const backToList = useCallback(() => navigate(fromOverview ? '/' : { pathname: LIST_PATH, search }), [navigate, search, fromOverview]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -94,7 +99,7 @@ const ContractDetail = () => {
           <p className="text-sm text-muted-foreground">It may have been deleted.</p>
         </div>
         <Button asChild>
-          <Link to="/">Back to contracts</Link>
+          <Link to={LIST_PATH}>Back to contracts</Link>
         </Button>
       </div>
     );
@@ -103,7 +108,7 @@ const ContractDetail = () => {
   // Failures already show a toast.
   const update = (contractId: string, patch: Partial<Contract>) => void updateContract(contractId, patch).catch(() => undefined);
   const showFiltered = (patch: Partial<ContractFilters>) =>
-    navigate({ pathname: '/', search: serializeFilters({ sortBy: 'updatedAt', sortOrder: 'desc', ...patch }).toString() });
+    navigate({ pathname: LIST_PATH, search: serializeFilters({ sortBy: 'updatedAt', sortOrder: 'desc', ...patch }).toString() });
   const showBy = <K extends keyof ContractFilters>(key: K, value: ContractFilters[K]) => showFiltered({ [key]: value });
   const activeFilters = search ? getActiveFilters(filters) : [];
   const ending = contracts.filter((c) => contract.connections?.includes(c.contractId) && isEnding(c));
@@ -113,7 +118,9 @@ const ContractDetail = () => {
       <div className="flex items-center justify-between gap-2">
         <Button variant="ghost" size="sm" className="-ml-3 min-w-0 text-muted-foreground" onClick={backToList}>
           <ArrowLeft />
-          <span className="truncate">Contracts{activeFilters.length > 0 && `: ${activeFilters.map((f) => f.label).join(', ')}`}</span>
+          <span className="truncate">
+            {fromOverview ? 'Overview' : `Contracts${activeFilters.length > 0 ? `: ${activeFilters.map((f) => f.label).join(', ')}` : ''}`}
+          </span>
         </Button>
         {index >= 0 && siblings.length > 1 && (
           <div className="flex shrink-0 items-center gap-1 text-sm text-muted-foreground">
@@ -178,7 +185,7 @@ const ContractDetail = () => {
             <Pencil />
             Edit
           </Button>
-          <ContractActionsMenu contract={contract} detail onDeleted={() => navigate({ pathname: '/', search }, { replace: true })} />
+          <ContractActionsMenu contract={contract} detail onDeleted={() => navigate(fromOverview ? '/' : { pathname: LIST_PATH, search }, { replace: true })} />
         </div>
       </header>
 
@@ -201,15 +208,16 @@ const ContractDetail = () => {
       )}
 
       <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-3">
-        <Fact label="Cost">
+        <Fact label={isIncome(contract) ? 'Income' : 'Cost'}>
           <InlineEdit
             label="amount"
             type="number"
-            value={String(contract.amount ?? 0)}
+            value={String(Math.abs(contract.amount ?? 0))}
             isValid={(v) => parseFloat(v) >= 0}
-            onSave={(v) => update(contract.id, { amount: parseFloat(v) })}
+            // Income entered as a negative amount stays income.
+            onSave={(v) => update(contract.id, { amount: parseFloat(v), ...(isIncome(contract) && { direction: 'income' }) })}
           >
-            <span className="tabular-nums">{formatCurrency(contract.amount, contract.currency)}</span>{' '}
+            <ContractAmount contract={contract} />{' '}
             <span className="font-normal text-muted-foreground">{getFrequencyDisplayName(contract.frequency).toLowerCase()}</span>
           </InlineEdit>
         </Fact>
@@ -231,6 +239,8 @@ const ContractDetail = () => {
           <DetailsPanel contract={contract} onEdit={() => openEdit(contract)} onTag={(tag) => showFiltered({ tags: [tag] })} />
         </div>
         <div className="min-w-0 space-y-5">
+          <TermsPanel contract={contract} onUpdate={updateContract} />
+          <CoversPanel contract={contract} />
           <NotesSection contract={contract} onUpdate={updateContract} />
           <ConnectionsPanel contract={contract} contracts={contracts} onUpdate={update} />
           <DataQualityScore

@@ -15,6 +15,15 @@ export interface DocumentLink {
   linkedAt: string;
 }
 
+/** When and how a contract can be cancelled. */
+export interface ContractTerms {
+  termEnd?: string; // End of the current or minimum term, YYYY-MM-DD
+  noticeValue?: number;
+  noticeUnit?: 'days' | 'weeks' | 'months';
+  noticeTo?: 'term-end' | 'month-end' | 'quarter-end' | 'year-end' | 'any-time';
+  renewalMonths?: number; // 0: runs on without a new fixed term
+}
+
 export interface Contract {
   id: string;
   contractId: string;
@@ -55,6 +64,10 @@ export interface Contract {
   paperlessCorrespondent?: string;
   // New: loosely coupled connections to other contracts via user-created contractId
   connections?: string[];
+  direction?: 'expense' | 'income'; // Not set means expense; the amount stays positive
+  needs?: string[]; // Ids of the needs it covers. Not set: not confirmed yet; empty: none
+  coveredPersons?: string[]; // Who else is covered, besides familyMember
+  terms?: ContractTerms;
   createdAt: string;
   updatedAt: string;
 }
@@ -131,6 +144,10 @@ export interface CreateContractRequest {
   customFields?: Record<string, string>;
   // New: connections by user-managed contractId
   connections?: string[];
+  direction?: Contract['direction'];
+  needs?: string[];
+  coveredPersons?: string[];
+  terms?: ContractTerms;
 }
 
 export interface UpdateContractRequest extends Partial<CreateContractRequest> {

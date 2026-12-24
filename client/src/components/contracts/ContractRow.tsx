@@ -2,8 +2,9 @@ import { Link, useLocation } from 'react-router-dom';
 import { Pin, Users } from 'lucide-react';
 import { Contract } from '@/types/contract';
 import { getFrequencyDisplayName } from '@/config/frequencies';
-import { formatCurrency } from '@/lib/currencyFormatter';
+import { isIncome } from '@/lib/cost';
 import { ContractActionsMenu } from './ContractActionsMenu';
+import { ContractAmount } from './ContractAmount';
 import { CategoryChip, ContractFlags, type FilterHandler } from './ContractChips';
 import { EndDate } from './EndDate';
 
@@ -42,8 +43,11 @@ export const ContractRow = ({ contract, onFilter }: { contract: Contract; onFilt
       </div>
       <EndDate contract={contract} className="hidden w-36 shrink-0 text-sm md:block" />
       <div className="w-24 shrink-0 text-right">
-        <div className="font-medium tabular-nums">{formatCurrency(contract.amount, contract.currency)}</div>
-        <div className="text-xs text-muted-foreground">{getFrequencyDisplayName(contract.frequency)}</div>
+        <ContractAmount contract={contract} className="block font-medium" />
+        <div className="text-xs text-muted-foreground">
+          {isIncome(contract) && 'Income, '}
+          {isIncome(contract) ? getFrequencyDisplayName(contract.frequency).toLowerCase() : getFrequencyDisplayName(contract.frequency)}
+        </div>
       </div>
       <ContractActionsMenu contract={contract} />
     </li>

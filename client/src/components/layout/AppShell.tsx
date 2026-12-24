@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { Download, FileText, Inbox, Info, LogOut, Menu, Plus, SearchCheck, ShieldCheck, Upload, type LucideIcon } from 'lucide-react';
+import { Download, FileText, Inbox, Info, LayoutDashboard, LogOut, Menu, Plus, SearchCheck, Upload, type LucideIcon } from 'lucide-react';
 import { appConfig } from '@/config/app';
 import { useAuth } from '@/contexts/AuthContext';
 import { useContracts } from '@/contexts/ContractsContext';
 import { useContractDialogs } from '@/contexts/ContractDialogsContext';
 import { useFinderStatus } from '@/hooks/useFinder';
 import { useMatcherStatus } from '@/hooks/useMatcher';
+import { useOverview, useOverviewSync } from '@/hooks/useOverview';
 import { useSuggestions } from '@/hooks/useReview';
 import { smartApi } from '@/services/smartApi';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { ScrollToTop } from '@/components/ScrollToTop';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { LIST_PATH } from '@/lib/overview';
 import { cn } from '@/lib/utils';
 
 interface NavItem {
@@ -22,11 +24,11 @@ interface NavItem {
   isActive: (path: string) => boolean;
 }
 
-const NAV: Record<'contracts' | 'review' | 'missing' | 'coverage', NavItem> = {
-  contracts: { to: '/', label: 'Contracts', icon: FileText, isActive: (p) => p === '/' || p.startsWith('/contract/') },
+const NAV: Record<'overview' | 'contracts' | 'review' | 'missing', NavItem> = {
+  overview: { to: '/', label: 'Overview', icon: LayoutDashboard, isActive: (p) => p === '/' },
+  contracts: { to: LIST_PATH, label: 'Contracts', icon: FileText, isActive: (p) => p === LIST_PATH || p.startsWith('/contract/') },
   review: { to: '/review', label: 'Review', icon: Inbox, isActive: (p) => p === '/review' },
   missing: { to: '/missing-contracts', label: 'Missing', icon: SearchCheck, isActive: (p) => p === '/missing-contracts' },
-  coverage: { to: '/coverage-matrix', label: 'Coverage', icon: ShieldCheck, isActive: (p) => p === '/coverage-matrix' },
 };
 
 /** `problem` is shown even without open entries: an empty inbox may just be a broken one. */
@@ -97,6 +99,9 @@ export const AppShell = () => {
   const matcherProblem = !!inboxError || !!matcher.error || !!matcher.data?.error;
   const { data: finder, error: finderError } = useFinderStatus();
   const finderProblem = !!finderError || !!finder?.error;
+  useOverviewSync();
+  // null: an older server, where the list is the start page
+  const hasOverview = useOverview().data !== null;
   const [isDemo, setIsDemo] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -163,12 +168,12 @@ export const AppShell = () => {
           Add contract
         </Button>
         <nav aria-label="Main" className="space-y-1">
+          {hasOverview && <SideLink item={NAV.overview} path={pathname} />}
           <SideLink item={NAV.contracts} path={pathname} />
           <SideLink item={NAV.review} path={pathname} count={openCount} problem={matcherProblem} />
           {(finder || finderError) && (
             <SideLink item={NAV.missing} path={pathname} count={finder?.counts.open} problem={finderProblem} />
           )}
-          <SideLink item={NAV.coverage} path={pathname} />
         </nav>
         <div className="mt-auto space-y-1 border-t pt-3">{tools}</div>
       </aside>
@@ -186,14 +191,9 @@ export const AppShell = () => {
       </main>
 
       <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t bg-card md:hidden">
-        <div className="grid grid-cols-5">
+        <div className={cn('grid', hasOverview ? 'grid-cols-5' : 'grid-cols-4')}>
+          {hasOverview && <TabLink item={NAV.overview} path={pathname} />}
           <TabLink item={NAV.contracts} path={pathname} />
-          <TabLink
-            item={{ ...NAV.review, isActive: (p) => NAV.review.isActive(p) || NAV.missing.isActive(p) }}
-            path={pathname}
-            count={openCount}
-            problem={matcherProblem || finderProblem}
-          />
           <button
             type="button"
             onClick={() => openAdd()}
@@ -202,7 +202,12 @@ export const AppShell = () => {
             <Plus className="h-5 w-5" />
             Add
           </button>
-          <TabLink item={NAV.coverage} path={pathname} />
+          <TabLink
+            item={{ ...NAV.review, isActive: (p) => NAV.review.isActive(p) || NAV.missing.isActive(p) }}
+            path={pathname}
+            count={openCount}
+            problem={matcherProblem || finderProblem}
+          />
           <button
             type="button"
             onClick={() => setMoreOpen(true)}

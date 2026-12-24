@@ -2,18 +2,19 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
 import ContractDetail from "./pages/ContractDetail";
-import CoverageMatrix from "./pages/CoverageMatrix";
 import MissingContracts from "./pages/MissingContracts";
 import Review from "./pages/Review";
+import Overview from "./pages/Overview";
 import NotFound from "./pages/NotFound";
 import { AppShell } from "@/components/layout/AppShell";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ContractsProvider } from "@/contexts/ContractsContext";
 import { ContractDialogsProvider } from "@/contexts/ContractDialogsContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { LIST_PATH } from "@/lib/overview";
 
 const queryClient = new QueryClient();
 
@@ -32,11 +33,13 @@ const App = () => (
               <BrowserRouter basename={basename}>
                 <Routes>
                   <Route element={<AppShell />}>
-                    <Route path="/" element={<Index />} />
+                    <Route path="/" element={<Overview />} />
+                    <Route path={LIST_PATH} element={<Index />} />
                     <Route path="/contract/:id" element={<ContractDetail />} />
                     <Route path="/review" element={<Review />} />
                     <Route path="/missing-contracts" element={<MissingContracts />} />
-                    <Route path="/coverage-matrix" element={<CoverageMatrix />} />
+                    {/* The old coverage page is now part of the overview */}
+                    <Route path="/coverage-matrix" element={<Navigate to="/" replace />} />
                     {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                     <Route path="*" element={<NotFound />} />
                   </Route>

@@ -3,9 +3,10 @@ import { Pin, User } from 'lucide-react';
 import { Contract } from '@/types/contract';
 import { Chip } from '@/components/Chip';
 import { getFrequencyDisplayName } from '@/config/frequencies';
-import { formatCurrency } from '@/lib/currencyFormatter';
+import { isIncome } from '@/lib/cost';
 import { formatRelativeTime } from '@/lib/utils';
 import { ContractActionsMenu } from '@/components/contracts/ContractActionsMenu';
+import { ContractAmount } from '@/components/contracts/ContractAmount';
 import { CategoryChip, ContractFlags, type FilterHandler } from '@/components/contracts/ContractChips';
 import { EndDate } from '@/components/contracts/EndDate';
 
@@ -39,8 +40,11 @@ export const ContractCard = ({ contract, onFilter }: { contract: Contract; onFil
       </div>
 
       <div>
-        <span className="text-xl font-semibold tabular-nums">{formatCurrency(contract.amount, contract.currency)}</span>{' '}
-        <span className="text-sm text-muted-foreground">{getFrequencyDisplayName(contract.frequency).toLowerCase()}</span>
+        <ContractAmount contract={contract} className="text-xl font-semibold" />{' '}
+        <span className="text-sm text-muted-foreground">
+          {getFrequencyDisplayName(contract.frequency).toLowerCase()}
+          {isIncome(contract) && ' income'}
+        </span>
         <EndDate contract={contract} className="block text-sm" />
       </div>
 

@@ -1,7 +1,9 @@
 import { Contract } from '@/types/contract';
 
 // Legacy contract interface for backward compatibility
-interface LegacyContract {
+interface LegacyContract
+  extends Omit<Partial<Contract>, 'contractId' | 'name' | 'company' | 'startDate' | 'currency' | 'status' | 'category'> {
+  paymentInfo?: unknown;
   id?: string;
   contractId: string;
   name: string;
@@ -43,8 +45,10 @@ export const migrateContract = (legacyContract: LegacyContract): MigrationResult
   const migrationNotes: string[] = [];
   let wasMigrated = false;
 
-  // Create a copy of the contract
+  // Everything that is not converted below is kept as it is.
+  const { paymentInfo: _paymentInfo, ...rest } = legacyContract;
   const migratedContract: Contract = {
+    ...rest,
     id: legacyContract.id || '',
     contractId: legacyContract.contractId,
     name: legacyContract.name,
@@ -62,7 +66,6 @@ export const migrateContract = (legacyContract: LegacyContract): MigrationResult
     tags: legacyContract.tags || [],
     attachments: legacyContract.attachments || [],
     documentLink: legacyContract.documentLink,
-    ...(legacyContract.documents && { documents: legacyContract.documents }),
     createdAt: legacyContract.createdAt || new Date().toISOString(),
     updatedAt: legacyContract.updatedAt || new Date().toISOString(),
   };

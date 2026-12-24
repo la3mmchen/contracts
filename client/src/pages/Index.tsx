@@ -5,7 +5,7 @@ import { useContractDialogs } from '@/contexts/ContractDialogsContext';
 import { useContractFilters } from '@/hooks/useContractFilters';
 import { usePersistentState } from '@/hooks/usePersistentState';
 import { filterContracts, getActiveFilters, groupContracts, type GroupBy } from '@/lib/contractFilters';
-import { getMonthlySpend } from '@/lib/cost';
+import { getMonthlyIncome, getMonthlySpend } from '@/lib/cost';
 import { formatCurrency } from '@/lib/currencyFormatter';
 import { shouldIgnoreShortcut } from '@/lib/keyboard';
 import { Button } from '@/components/ui/button';
@@ -31,6 +31,7 @@ const Index = () => {
   const visible = useMemo(() => filterContracts(contracts, filters), [contracts, filters]);
   const groups = useMemo(() => groupContracts(visible, groupBy), [visible, groupBy]);
   const spend = useMemo(() => getMonthlySpend(contracts), [contracts]);
+  const income = useMemo(() => getMonthlyIncome(contracts), [contracts]);
   const hasActiveFilters = getActiveFilters(filters).length > 0;
 
   useEffect(() => {
@@ -79,7 +80,8 @@ const Index = () => {
           {[
             ['Active', contracts.filter((c) => c.status === 'active').length],
             ['Total', contracts.length],
-            ['Per month', spend.map((s) => formatCurrency(s.amount, s.currency)).join(' + ') || '–'],
+            ['Costs per month', spend.map((s) => formatCurrency(s.amount, s.currency)).join(' + ') || '–'],
+            ...(income.length > 0 ? [['Income per month', income.map((s) => formatCurrency(s.amount, s.currency)).join(' + ')]] : []),
           ].map(([label, value]) => (
             <div key={label} className="flex items-baseline gap-1.5">
               <dt className="text-muted-foreground">{label}</dt>

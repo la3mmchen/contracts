@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { isIncome } from '@/lib/cost';
 import { FamilyMemberInput } from '@/components/FamilyMemberInput';
 import { CompanyInput } from '@/components/CompanyInput';
 import { cn } from '@/lib/utils';
@@ -35,7 +36,9 @@ const toFormData = (c: Partial<Contract> = {}) => ({
   description: c.description || '',
   startDate: c.startDate || new Date().toISOString().split('T')[0],
   endDate: c.endDate || '',
-  amount: c.amount ? String(c.amount) : '',
+  // Older income has a negative amount. The form keeps the amount positive and the direction apart.
+  amount: c.amount ? String(Math.abs(c.amount)) : '',
+  direction: (isIncome(c) ? 'income' : 'expense') as 'expense' | 'income',
   currency: c.currency || 'EUR',
   frequency: c.frequency || (getFrequencies()[0] as Contract['frequency']) || 'monthly',
   status: c.status || (getStatuses()[0] as Contract['status']) || 'active',
@@ -274,7 +277,16 @@ export const ContractForm = ({ initial, submitLabel, existingContracts, onSubmit
           />
         </Section>
 
-        <Section title="Cost and term">
+        <Section title="Money and term">
+          <SelectField
+            id="direction"
+            label="Direction"
+            wide
+            value={data.direction}
+            onChange={(direction) => update({ direction: direction as FormData['direction'] })}
+            options={['expense', 'income']}
+            display={(value) => (value === 'income' ? 'Income: I receive money' : 'Expense: I pay')}
+          />
           <Field id="amount" label="Amount">
             <Input
               id="amount"

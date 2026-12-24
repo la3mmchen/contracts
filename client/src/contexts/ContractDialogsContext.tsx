@@ -38,6 +38,7 @@ const toCopy = (contract: Contract): Partial<Contract> => ({
   ...contract,
   id: undefined,
   documents: undefined,
+  terms: undefined, // The term belongs to the old contract
   contractId: `${contract.contractId}-copy`,
   name: `${contract.name} (Copy)`,
   reference: contract.reference ? `${contract.reference}-copy` : undefined,
@@ -79,7 +80,9 @@ export const ContractDialogsProvider = ({ children }: { children: ReactNode }) =
         await updateContract(form.initial.id, data);
         setForm(null);
       } else {
-        const result = await addContract(data);
+        // Not in the form, but known for a copy or a gap on the overview.
+        const { needs, coveredPersons } = form.initial ?? {};
+        const result = await addContract({ ...data, ...(needs && { needs }), ...(coveredPersons && { coveredPersons }) });
         if (!result.created) return;
         setForm(null);
         form.onCreated?.(result.contract);

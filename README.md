@@ -14,7 +14,8 @@ The demo showcases all the features below with sample data. **No installation or
 - 🏷️ **Reference Number Tracking** - Store and search important contract identifiers like purchase orders, invoice numbers, and account references
 - 💰 **Track Any Currency** - Optionally record an amount in euros (default), dollars, pounds, and 7 other major currencies
 - 🗂️ **Grouped List View** - Group contracts by category, person, or last-updated time, with collapsible sections
-- 🩺 **Coverage Matrix** - Visual health-check dashboard grouping contracts by life category (Housing, Mobility, Insurance…) that highlights covered baselines and nudges you about missing necessities, with an optional per-person filter
+- 🩺 **Overview** - A start page with what needs attention, money per month, who is covered for what, and the next chances to cancel
+- 💶 **Income Too** - Contracts that bring in money, such as solar feed-in or letting a flat, are kept apart from your costs
 - 🔗 **Dependency Warnings** - Get alerted on a contract when a connected contract is cancelled or expiring within 30 days, so you don't forget to cancel dependents
 - 🔍 **Find Anything Fast** - Search contracts by name, company, reference number, or filter by type and status
 - 📄 **Paperless Integration** - Link documents from Paperless-ngx by tag or correspondent
@@ -115,107 +116,13 @@ CONTRACTS_CURRENCIES="EUR,USD,GBP,JPY,CNY,INR,BRL"
 - **EUR Default Currency**: New contracts default to EUR instead of USD
 - **Enhanced Search**: Search includes reference numbers for better contract discovery
 
-### Coverage Matrix Configuration
+### Overview
 
-The Coverage Matrix dashboard groups contracts into "life categories" (e.g. Housing, Mobility, Insurance) and checks whether you have a contract covering each baseline necessity. Its configuration lives in a JSON file (`coverage.json`) that is loaded at runtime, so you can customize it **without rebuilding** the app. If the file is missing or invalid, built-in defaults are used.
+The start page shows what needs attention, what your contracts cost and bring in, who is covered for what, and when you can cancel. It needs an API with the overview endpoints; without them, the app opens the contract list.
 
-Use the **Person** dropdown in the header to scope the matrix to a single family member. It is populated from the `familyMember` values on your contracts and defaults to "All persons"; selecting a person recalculates coverage using only that person's active contracts. The dropdown only appears when at least one contract has a person assigned.
-
-The person options are not configured in `coverage.json` — they are read from the `familyMember` field of each stored contract. For example, a contract assigned to "Alice" looks like:
-
-```json
-{
-  "contractId": "rent-2024-001",
-  "name": "Apartment Lease",
-  "company": "Skyline Properties",
-  "status": "active",
-  "category": "rent",
-  "familyMember": "Alice"
-}
-```
-
-With that field set, "Alice" becomes selectable in the Person dropdown.
-
-Each baseline defines `keywords` that are matched (case-insensitively) against a contract's category, tags, name, and company to decide whether it's covered:
-
-```json
-{
-  "categories": [
-    {
-      "id": "housing",
-      "label": "Housing",
-      "baselines": [
-        { "id": "rent-mortgage", "label": "Rent/Mortgage", "keywords": ["rent", "mortgage", "lease"] },
-        { "id": "electricity", "label": "Electricity", "keywords": ["electric", "power", "energy"] }
-      ]
-    }
-  ]
-}
-```
-
-#### Per-person baseline needs (adults vs. kids)
-
-Different people often need different baselines — adults may need disability or
-life insurance, while kids need accident cover. A category can declare an
-optional `familyMember` to scope it to one person/group. When set:
-
-- Only contracts whose `familyMember` matches (case-insensitively, trimmed) are
-  counted for that category's baselines.
-- The category is shown only when the header Person filter is "All persons" or
-  that same person. Categories without `familyMember` apply to everyone.
-- Selecting a person in the dropdown narrows further (intersection) on top of
-  the category's own scope.
-
-`familyMember` accepts either a single member (`"person1"`) or several
-(`["person1", "kid"]`). With an array, the category matches contracts belonging
-to **any** of the listed members and is shown for any of them.
-
-```json
-{
-  "categories": [
-    {
-      "id": "insurance",
-      "label": "Insurance",
-      "baselines": [
-        { "id": "health-insurance", "label": "Health Insurance", "keywords": ["health", "krankenversicherung"] },
-        { "id": "liability-insurance", "label": "Liability Insurance", "keywords": ["liability", "haftpflicht"] }
-      ]
-    },
-    {
-      "id": "insurance-adults",
-      "label": "Insurance (Adults)",
-      "familyMember": "person1",
-      "baselines": [
-        { "id": "disability-insurance", "label": "Disability Insurance", "keywords": ["disability", "berufsunfaehigkeit", "bu"] },
-        { "id": "life-insurance", "label": "Life Insurance", "keywords": ["life insurance", "risikoleben"] }
-      ]
-    },
-    {
-      "id": "insurance-kids",
-      "label": "Insurance (Kids)",
-      "familyMember": ["kid1", "kid2"],
-      "baselines": [
-        { "id": "child-accident", "label": "Accident Insurance", "keywords": ["accident", "unfallversicherung"] }
-      ]
-    }
-  ]
-}
-```
-
-Here the base "Insurance" category applies to everyone, "Insurance (Adults)" only
-counts contracts belonging to `person1`, and "Insurance (Kids)" counts contracts
-belonging to `kid1` or `kid2`. The `familyMember` value(s) must match the
-`familyMember` set on the relevant contracts.
-
-To override it in Docker, mount your own file over the served default:
-
-```yaml
-services:
-  frontend:
-    image: ghcr.io/la3mmchen/contracts-app:latest
-    volumes:
-      - "./coverage.json:/usr/share/nginx/html/coverage.json:ro"
-```
+- **Needs and people** are edited in the app, under "Needs and people" on the overview.
+- **Analysis** is optional and started by hand. It sends document texts to Mistral, see [docs/overview.md](docs/overview.md).
+- **`coverage.json` is no longer used.** You can remove it and its volume mount.
 
 ## 🔐 Authentication
 
