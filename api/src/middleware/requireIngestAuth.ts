@@ -57,8 +57,8 @@ const verifyIngestToken = (candidate: string): boolean => {
  *   2. The general API_TOKEN (Bearer or X-API-Key)
  *   3. A valid browser session cookie
  *
- * When neither APP_PASSWORD, API_TOKEN nor INGEST_TOKEN is configured, auth is
- * disabled (consistent with the rest of the app / reverse-proxy setups).
+ * When auth is switched off (AUTH_DISABLED=true, no APP_PASSWORD) and there is
+ * no INGEST_TOKEN, requests pass through like in the rest of the app.
  */
 export const requireIngestAuth = (req: Request, res: Response, next: NextFunction) => {
   const hasIngestToken = Boolean(process.env.INGEST_TOKEN && process.env.INGEST_TOKEN.length > 0);

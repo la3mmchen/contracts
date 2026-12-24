@@ -60,8 +60,8 @@ services:
     environment:
       PORT: 3001
       CONTRACTS_DATA_DIR: "/data"
-      # Authentication (optional): set a single shared password to require
-      # login. Leave empty to disable app-level auth (e.g. when relying on
+      # Authentication: a single shared password. The API does not start
+      # without it, unless you set AUTH_DISABLED: "true" (e.g. when relying on
       # reverse-proxy basic auth).
       APP_PASSWORD: "change-me"
       # Secret used to sign session cookies. Use a long random string.
@@ -70,9 +70,12 @@ services:
       # Set to "production" when served over HTTPS so session cookies get the
       # Secure flag.
       NODE_ENV: "production"
-      # Comma-separated list of allowed browser origins for CORS with
-      # credentials. Empty reflects the request origin.
+      # Browser origins that may call the API, comma-separated. Not needed when
+      # UI and API share one host.
       APP_ORIGIN: "https://contracts.yourdomain.com"
+      # Number of reverse proxies in front of the API. The login limit needs it
+      # to see the real client address.
+      TRUST_PROXY_HOPS: "1"
     volumes:
       - "/data/contracts:/data"
     restart: unless-stopped
@@ -216,10 +219,15 @@ services:
 
 ## 🔐 Authentication
 
-The app has optional built-in authentication using a **single shared password**.
+The app has built-in authentication using a **single shared password**.
 
-- **Disabled by default.** If `APP_PASSWORD` is not set on the API, the app behaves as before with no login screen. This keeps local development and the GitHub Pages demo working, and remains compatible with reverse-proxy basic auth.
-- **To enable**, set `APP_PASSWORD` on the API (and ideally a long random `SESSION_SECRET`). The frontend then shows a login screen, and all API routes except `/api/health` and `/api/auth/*` require a valid session.
+- **Set `APP_PASSWORD`** on the API (and ideally a long random `SESSION_SECRET`). The frontend then shows a login screen, and all API routes except `/api/health` and `/api/auth/*` require a valid session.
+- **Without a password the API does not start.** To run it without a login on purpose, set `AUTH_DISABLED=true`, for example behind a reverse proxy that asks for a login. `npm run dev` and the `docker-compose.yml` in this repository do that for local use. If both are set, the password wins.
+- The GitHub Pages demo has no API and is not affected.
+
+**Login limit:** 10 failed logins per client address in 15 minutes, then `429` until the 15 minutes are over. After 100 failures across all addresses, each address gets 3 attempts instead of 10. Behind a reverse proxy, set `TRUST_PROXY_HOPS` to the number of proxies. If it is too low, all visitors count as one client and can block each other; if it is too high, clients can fake their address.
+
+**Upgrading:** an API without `APP_PASSWORD` now needs `AUTH_DISABLED=true`, a UI on another host or port than the API needs `APP_ORIGIN`, and an API behind a proxy needs `TRUST_PROXY_HOPS`.
 
 How it works: submitting the password to `POST /api/auth/login` returns an `HttpOnly`, `SameSite=Lax` session cookie holding an HMAC-signed token (stateless, 7-day expiry — no server-side session store). The browser sends it automatically on subsequent requests; a "Log out" action is available in the app menu.
 
@@ -233,11 +241,13 @@ curl -fsSLo backup.json \
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `APP_PASSWORD` | Shared login password. Empty disables auth. | *(unset — auth disabled)* |
+| `APP_PASSWORD` | Shared login password. Required unless `AUTH_DISABLED=true`. | *(unset)* |
+| `AUTH_DISABLED` | `true` runs the API without a login. Ignored when `APP_PASSWORD` is set. | *(unset)* |
+| `TRUST_PROXY_HOPS` | Number of reverse proxies in front of the API (0-9). | `0` |
 | `SESSION_SECRET` | Secret used to sign session cookies. Use a long random value. | *(derived from `APP_PASSWORD`)* |
-| `API_TOKEN` | Token for machine clients via `Authorization: Bearer` / `X-API-Key`. Only enforced when `APP_PASSWORD` is set. | *(unset)* |
+| `API_TOKEN` | Token for machine clients via `Authorization: Bearer` / `X-API-Key`. | *(unset)* |
 | `NODE_ENV` | Set to `production` (served over HTTPS) to add the `Secure` cookie flag. | *(unset)* |
-| `APP_ORIGIN` | Comma-separated allowed browser origins for CORS with credentials. Empty reflects the request origin. | *(unset)* |
+| `APP_ORIGIN` | Comma-separated browser origins that may call the API, besides the host it is served on. | *(unset)* |
 
 > **Note:** Because the cookie uses `SameSite=Lax`, the frontend and API should be served under the same site (e.g. both behind one reverse proxy, `/` → frontend and `/api` → backend — the documented production setup). If you must serve them on genuinely different domains, `SameSite=Lax` cookies won't be sent cross-site.
 
@@ -355,11 +365,13 @@ The API provides endpoints for:
 |----------|---------|-------------|
 | `CONTRACTS_DATA_DIR` | `/app/data` | Directory for storing contract JSON files |
 | `PORT` | `3001` | API server port |
-| `APP_PASSWORD` | *(unset — auth disabled)* | Shared login password. When set, enables app-level authentication |
+| `APP_PASSWORD` | *(unset)* | Shared login password. The API does not start without it, unless `AUTH_DISABLED=true` |
+| `AUTH_DISABLED` | *(unset)* | `true` runs the API without a login. Ignored when `APP_PASSWORD` is set |
+| `TRUST_PROXY_HOPS` | `0` | Number of reverse proxies in front of the API, so the login limit sees the real client address |
 | `SESSION_SECRET` | *(derived from `APP_PASSWORD`)* | Secret used to sign session cookies. Use a long random value |
-| `API_TOKEN` | *(unset)* | Token for machine clients via `Authorization: Bearer` / `X-API-Key`. Only enforced when `APP_PASSWORD` is set |
+| `API_TOKEN` | *(unset)* | Token for machine clients via `Authorization: Bearer` / `X-API-Key` |
 | `NODE_ENV` | *(unset)* | Set to `production` (HTTPS) to add the `Secure` flag to session cookies |
-| `APP_ORIGIN` | *(unset — reflects origin)* | Comma-separated allowed browser origins for CORS with credentials |
+| `APP_ORIGIN` | *(unset — own host only)* | Comma-separated browser origins that may call the API, besides the host it is served on |
 | `PAPERLESS_URL` | *(unset)* | Internal Paperless-ngx base URL used server-side to fetch documents. Enables the Paperless integration when set together with `PAPERLESS_API_TOKEN` |
 | `PAPERLESS_PUBLIC_URL` | *(falls back to `PAPERLESS_URL`)* | Public/external Paperless base URL used only for user-facing document links opened in the browser |
 | `PAPERLESS_API_TOKEN` | *(unset)* | API token used to authenticate against Paperless-ngx |
@@ -395,8 +407,8 @@ The frontend uses runtime configuration loaded from environment variables. Confi
 - Ensure proper permissions: `chmod 755 /data/contracts`
 
 **3. Security:**
-- Enable the built-in authentication by setting `APP_PASSWORD` (and a random `SESSION_SECRET`) on the API; set `NODE_ENV=production` and `APP_ORIGIN` when served over HTTPS. See [Authentication](#-authentication).
-- Alternatively (or additionally) use basic authentication with nginx
+- Enable the built-in authentication by setting `APP_PASSWORD` (and a random `SESSION_SECRET`) on the API; set `NODE_ENV=production`, `APP_ORIGIN` and `TRUST_PROXY_HOPS` when served over HTTPS behind a proxy. See [Authentication](#-authentication).
+- Alternatively use basic authentication with nginx and set `AUTH_DISABLED=true`
 - Enable SSL/TLS encryption
 - Consider using environment-specific `.env` files
 

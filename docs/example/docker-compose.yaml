@@ -17,6 +17,11 @@ services:
     environment:
       PORT: 3001
       CONTRACTS_DATA_DIR: "/data"
+      # The nginx below asks for a login (basic auth), so the app's own login is
+      # switched off. Remove this line when you set APP_PASSWORD.
+      AUTH_DISABLED: "true"
+      # nginx is the one proxy in front of the API.
+      TRUST_PROXY_HOPS: "1"
       # Optional: enable the app's built-in single shared-password auth as an
       # alternative to the nginx basic auth below. When set, the frontend shows
       # a login screen. Since this example serves frontend and API behind one

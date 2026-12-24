@@ -11,7 +11,8 @@ export default defineConfig(({ mode }) => ({
     proxy: {
       '/api': {
         target: 'http://localhost:3001',
-        changeOrigin: true,
+        // Keep the browser's Host: the API refuses requests from other origins.
+        changeOrigin: false,
         secure: false,
       }
     }

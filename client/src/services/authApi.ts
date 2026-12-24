@@ -45,6 +45,14 @@ export const authApi = {
     if (response.status === 401) {
       throw new Error('Invalid password');
     }
+    if (response.status === 429) {
+      const minutes = Math.ceil(Number(response.headers.get('Retry-After')) / 60);
+      throw new Error(
+        minutes > 0
+          ? `Too many failed attempts. Try again in ${minutes} min.`
+          : 'Too many failed attempts. Try again later.'
+      );
+    }
     if (!response.ok) {
       throw new Error('Login failed');
     }

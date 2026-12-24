@@ -38,7 +38,12 @@ class ContractService {
     }
   }
 
+  // Every file access goes through here. Accepts any plain file name, not only
+  // UUIDs, so files that were added by hand stay reachable.
   private getContractFilePath(id: string): string {
+    if (typeof id !== 'string' || !/^[^./\\\0][^/\\\0]{0,199}$/.test(id)) {
+      throw new Error('Invalid contract id');
+    }
     return path.join(this.contractsDir, `${id}.json`);
   }
 
@@ -270,6 +275,7 @@ class ContractService {
     const updatedContract = {
       ...existingContract,
       ...data,
+      id,
       notesHistory,
       // Only update updatedAt if this is NOT just a notes update
       updatedAt: isOnlyNotesUpdate ? existingContract.updatedAt : new Date().toISOString(),

@@ -108,7 +108,8 @@ contractRoutes.put('/:id', async (req: Request<{ id: string }>, res: Response) =
     const { id } = req.params;
     // Links have their own endpoints. Ignoring them here keeps a form that was
     // opened earlier from overwriting links added in the meantime.
-    const { documents: _documents, ...updateData } = req.body as Partial<Contract>;
+    // The id names the file, so it only ever comes from the URL.
+    const { documents: _documents, id: _id, ...updateData } = req.body as Partial<Contract>;
     
     const updatedContract = await contractService.updateContract(id, updateData);
     
