@@ -11,7 +11,9 @@ import {
   ContractDocumentsResponse,
   DiscoverySuggestion,
   ContractDocumentsDiscoveryResponse,
+  LinkedDocument,
 } from '../types/paperless';
+import { DocumentLink } from '../types/contract';
 
 interface CacheEntry<T> {
   data: T;
@@ -309,6 +311,41 @@ class PaperlessService {
   }
 
   /**
+   * Fetch documents by id. Ids that no longer exist in Paperless (or that the
+   * token cannot see) are simply absent from the result.
+   */
+  async getDocumentsByIds(ids: number[]): Promise<ContractDocument[]> {
+    const pageSize = 100;
+    const found: PaperlessDocument[] = [];
+    for (let i = 0; i < ids.length; i += pageSize) {
+      const chunk = ids.slice(i, i + pageSize);
+      const response = await this.fetchPaperless<PaperlessDocumentsResponse>(
+        `/documents/?id__in=${chunk.join(',')}&page_size=${pageSize}&truncate_content=true`
+      );
+      found.push(...response.results);
+    }
+    return this.enrichDocuments(found);
+  }
+
+  /**
+   * Combine stored links with the current document data. Never throws: if
+   * Paperless cannot be asked, the links are returned with state 'unknown'.
+   */
+  async resolveLinks(links: DocumentLink[]): Promise<LinkedDocument[]> {
+    if (links.length === 0) return [];
+    try {
+      const documents = await this.getDocumentsByIds(links.map((link) => link.documentId));
+      const byId = new Map(documents.map((doc) => [doc.id, doc]));
+      return links.map((link) => {
+        const document = byId.get(link.documentId) ?? null;
+        return { ...link, state: document ? 'ok' : 'missing', document };
+      });
+    } catch {
+      return links.map((link) => ({ ...link, state: 'unknown', document: null }));
+    }
+  }
+
+  /**
    * Full-text search across Paperless (title + OCR content index) via the
    * `query` parameter. Results are ordered by Paperless relevance.
    */
@@ -355,7 +392,8 @@ class PaperlessService {
     company?: string,
     customTag?: string,
     correspondentName?: string,
-    limit: number = 10
+    limit: number = 10,
+    storedDocumentIds: number[] = []
   ): Promise<ContractDocumentsDiscoveryResponse> {
     const terms = this.buildDiscoveryTerms(name, company);
     const query = terms.join(' ');
@@ -376,7 +414,7 @@ class PaperlessService {
       })),
     ]);
 
-    const linkedIds = new Set(linked.documents.map((d) => d.id));
+    const linkedIds = new Set([...linked.documents.map((d) => d.id), ...storedDocumentIds]);
     const candidates = searchResponse.results.filter((doc) => !linkedIds.has(doc.id));
     const excludedCount = searchResponse.results.length - candidates.length;
 

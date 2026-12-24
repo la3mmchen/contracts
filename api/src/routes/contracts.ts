@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { contractService } from '../services/contractService';
 import { CreateContractRequest, UpdateContractRequest } from '../types/contract';
 import { Contract } from '../types/contract';
+import { documentLinksSchema } from './documentLinks';
 
 export const contractRoutes = Router();
 
@@ -78,6 +79,15 @@ contractRoutes.post('/', async (req: Request, res: Response) => {
       }
     }
     
+    // Links are only sent when restoring a backup; check them before storing.
+    if (contractData.documents !== undefined) {
+      const documents = documentLinksSchema.safeParse(contractData.documents);
+      if (!documents.success) {
+        return res.status(400).json({ error: 'Invalid documents' });
+      }
+      contractData.documents = documents.data;
+    }
+    
     const result = await contractService.createContract(contractData);
     
     // Return the full result object that the frontend expects
@@ -96,7 +106,9 @@ contractRoutes.post('/', async (req: Request, res: Response) => {
 contractRoutes.put('/:id', async (req: Request<{ id: string }>, res: Response) => {
   try {
     const { id } = req.params;
-    const updateData: Partial<Contract> = req.body;
+    // Links have their own endpoints. Ignoring them here keeps a form that was
+    // opened earlier from overwriting links added in the meantime.
+    const { documents: _documents, ...updateData } = req.body as Partial<Contract>;
     
     const updatedContract = await contractService.updateContract(id, updateData);
     

@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { contractRoutes } from './routes/contracts';
+import { documentLinkRoutes } from './routes/documentLinks';
 import { paperlessRoutes } from './routes/paperless';
 import { authRoutes } from './routes/auth';
 import { ingestRoutes } from './routes/ingest';
@@ -44,6 +45,7 @@ app.use('/api/auth', authRoutes);
 
 // Protected API Routes
 app.use('/api/contracts', requireAuth, contractRoutes);
+app.use('/api/contracts/:id/documents', requireAuth, documentLinkRoutes);
 app.use('/api/paperless', requireAuth, paperlessRoutes);
 
 // Document ingestion webhook for external DMS (Paperless-ngx, Papra, ...).
