@@ -1,10 +1,10 @@
 import { useMemo, useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Contract } from '@/types/contract';
-import { useContractStorage } from '@/hooks/useContractStorage';
+import { useContracts } from '@/contexts/ContractsContext';
 import { DEFAULT_COVERAGE_CATEGORIES, loadCoverageConfig, CoverageBaseline, CoverageCategory } from '@/config/baselineCoverage';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Chip } from '@/components/Chip';
+import { Progress } from '@/components/ui/progress';
 import {
   Select,
   SelectContent,
@@ -12,14 +12,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ThemeToggle } from '@/components/ThemeToggle';
-import { ArrowLeft, CheckCircle2, CircleDashed, Loader2 } from 'lucide-react';
+import { CheckCircle2, CircleDashed, Loader2 } from 'lucide-react';
 
 const ALL_PERSONS = 'all';
-
-const getBasePath = () => {
-  return window.location.pathname.includes('/contracts/') ? '/contracts' : '';
-};
 
 // Match a contract against a baseline's keywords (case-insensitive substring
 // match across category, tags, name, company and description).
@@ -57,8 +52,7 @@ const normalizeCategoryMembers = (value?: string | string[]): string[] => {
 };
 
 const CoverageMatrix = () => {
-  const navigate = useNavigate();
-  const { contracts, loading } = useContractStorage();
+  const { contracts, loading } = useContracts();
 
   // Coverage config is loaded at runtime from public/coverage.json, seeded with
   // the built-in defaults so the first render is never empty.
@@ -131,141 +125,94 @@ const CoverageMatrix = () => {
 
         return {
           category,
-          baselines,
+          // Gaps first.
+          baselines: [...baselines].sort((a, b) => Number(a.matches.length > 0) - Number(b.matches.length > 0)),
           covered,
           total: category.baselines.length,
         };
-      });
+      })
+      .sort((a, b) => b.total - b.covered - (a.total - a.covered));
   }, [contracts, coverageCategories, selectedPerson]);
 
+  const total = matrix.reduce((sum, m) => sum + m.total, 0);
+  const covered = matrix.reduce((sum, m) => sum + m.covered, 0);
+
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <div className="bg-black text-white border-b border-gray-700 shadow-sm">
-        <div className="container mx-auto px-4 py-4 sm:py-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => navigate(`${getBasePath()}/`)}
-                className="text-white hover:bg-white/10 hover:scale-105 p-2 transition-all duration-200"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
-              <h1 className="text-xl sm:text-2xl font-bold">Coverage Matrix</h1>
-            </div>
-            <div className="flex items-center gap-2 sm:gap-3">
-              {persons.length > 0 && (
-                <Select value={selectedPerson} onValueChange={setSelectedPerson}>
-                  <SelectTrigger
-                    id="coverage-person-filter"
-                    className="w-[160px] bg-white/10 text-white border-white/20 hover:bg-white/20"
-                    aria-label="Filter coverage by person"
-                  >
-                    <SelectValue placeholder="All persons" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL_PERSONS}>All persons</SelectItem>
-                    {persons.map((person) => (
-                      <SelectItem key={person} value={person}>
-                        {person}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-              <ThemeToggle />
-            </div>
-          </div>
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Coverage</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {loading ? 'Compares your active contracts with a recommended baseline.' : `${covered} of ${total} recommended items have an active contract.`}
+          </p>
         </div>
-      </div>
-
-      {/* Content */}
-      <div className="container mx-auto px-4 py-6 sm:py-8">
-        <p className="text-muted-foreground mb-6 max-w-2xl">
-          A health-check of your contracts grouped by life category. Green items
-          are covered by an active contract; muted items are recommended
-          baselines you may be missing.
-        </p>
-
-        {loading ? (
-          <div className="flex items-center justify-center py-24 text-muted-foreground">
-            <Loader2 className="h-6 w-6 animate-spin mr-2" />
-            Loading contracts…
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-            {matrix.map(({ category, baselines, covered, total }) => (
-              <Card key={category.id}>
-                <CardHeader>
-                  <CardTitle className="flex items-center justify-between text-lg">
-                    <span className="flex flex-wrap items-center gap-2">
-                      {category.label}
-                      {(Array.isArray(category.familyMember)
-                        ? category.familyMember
-                        : category.familyMember
-                          ? [category.familyMember]
-                          : []
-                      ).map((member) => (
-                        <span
-                          key={member}
-                          className="inline-flex items-center rounded-full bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-700 dark:bg-purple-900/30 dark:text-purple-300"
-                        >
-                          {member}
-                        </span>
-                      ))}
-                    </span>
-                    <span className="text-sm font-normal text-muted-foreground">
-                      {covered}/{total}
-                    </span>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  {baselines.map(({ baseline, matches }) => {
-                    const isCovered = matches.length > 0;
-                    return (
-                      <div
-                        key={baseline.id}
-                        className="flex items-start gap-2 text-sm"
-                      >
-                        {isCovered ? (
-                          <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0 text-green-600" />
-                        ) : (
-                          <CircleDashed className="h-4 w-4 mt-0.5 shrink-0 text-yellow-600" />
-                        )}
-                        <div className="min-w-0">
-                          <div className={isCovered ? 'font-medium' : 'text-muted-foreground'}>
-                            {baseline.label}
-                          </div>
-                          {isCovered ? (
-                            <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-                              {matches.map((c, i) => (
-                                <Link
-                                  key={c.id}
-                                  to={`${getBasePath()}/contract/${c.id}`}
-                                  className="hover:underline hover:text-foreground transition-colors"
-                                >
-                                  {c.name}
-                                  {i < matches.length - 1 ? ',' : ''}
-                                </Link>
-                              ))}
-                            </div>
-                          ) : (
-                            <div className="text-xs text-yellow-600/80">
-                              Recommended baseline
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+        {persons.length > 0 && (
+          <Select value={selectedPerson} onValueChange={setSelectedPerson}>
+            <SelectTrigger id="coverage-person-filter" className="w-44 bg-card" aria-label="Filter coverage by person">
+              <SelectValue placeholder="All persons" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_PERSONS}>All persons</SelectItem>
+              {persons.map((person) => (
+                <SelectItem key={person} value={person}>
+                  {person}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         )}
-      </div>
+      </header>
+
+      {loading ? (
+        <div className="flex items-center justify-center gap-3 py-24 text-muted-foreground">
+          <Loader2 className="h-5 w-5 animate-spin" />
+          Loading contracts…
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {matrix.map(({ category, baselines, covered, total }) => (
+            <section key={category.id} className="rounded-lg border bg-card">
+              <div className="border-b px-4 py-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h2 className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
+                    {category.label}
+                    {[category.familyMember ?? []].flat().map((member) => (
+                      <Chip key={member}>{member}</Chip>
+                    ))}
+                  </h2>
+                  <span className="text-sm tabular-nums text-muted-foreground">
+                    {covered}/{total}
+                  </span>
+                </div>
+                <Progress value={total ? (covered / total) * 100 : 0} className="mt-2 h-1.5" aria-label={`${category.label} covered`} />
+              </div>
+              <ul className="space-y-2.5 p-4">
+                {baselines.map(({ baseline, matches }) => (
+                  <li key={baseline.id} className="flex items-start gap-2 text-sm">
+                    {matches.length > 0 ? (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-label="Covered" />
+                    ) : (
+                      <CircleDashed className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-label="Gap" />
+                    )}
+                    <div className="min-w-0">
+                      <div className={matches.length > 0 ? 'text-muted-foreground' : 'font-medium'}>{baseline.label}</div>
+                      {matches.length > 0 && (
+                        <div className="flex flex-wrap gap-x-2 text-xs">
+                          {matches.map((c) => (
+                            <Link key={c.id} to={`/contract/${c.id}`} className="text-primary hover:underline max-md:py-1">
+                              {c.name}
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

@@ -6,34 +6,44 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
 import ContractDetail from "./pages/ContractDetail";
 import CoverageMatrix from "./pages/CoverageMatrix";
+import Review from "./pages/Review";
 import NotFound from "./pages/NotFound";
-import { ScrollToTop } from "@/components/ScrollToTop";
-import { ColorfulBar } from "@/components/ColorfulBar";
+import { AppShell } from "@/components/layout/AppShell";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { ContractsProvider } from "@/contexts/ContractsContext";
+import { ContractDialogsProvider } from "@/contexts/ContractDialogsContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 
 const queryClient = new QueryClient();
 
+// The router adds this prefix itself; links inside the app never include it.
+const basename = window.location.pathname.includes('/contracts/') ? '/contracts/' : '/';
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
-      <ColorfulBar />
       <Toaster />
       <Sonner />
       <AuthProvider>
         <ProtectedRoute>
-          <BrowserRouter basename={window.location.pathname.includes('/contracts/') ? '/contracts' : '/'}>
-            <Routes>
-              <Route path="/" element={<Index />} />
-              <Route path="/contract/:id" element={<ContractDetail />} />
-              <Route path="/coverage-matrix" element={<CoverageMatrix />} />
-              {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </BrowserRouter>
+          <ContractsProvider>
+            <ContractDialogsProvider>
+              <BrowserRouter basename={basename}>
+                <Routes>
+                  <Route element={<AppShell />}>
+                    <Route path="/" element={<Index />} />
+                    <Route path="/contract/:id" element={<ContractDetail />} />
+                    <Route path="/review" element={<Review />} />
+                    <Route path="/coverage-matrix" element={<CoverageMatrix />} />
+                    {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+                    <Route path="*" element={<NotFound />} />
+                  </Route>
+                </Routes>
+              </BrowserRouter>
+            </ContractDialogsProvider>
+          </ContractsProvider>
         </ProtectedRoute>
       </AuthProvider>
-      <ScrollToTop />
     </TooltipProvider>
   </QueryClientProvider>
 );

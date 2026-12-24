@@ -5,6 +5,16 @@ export interface NotesHistoryEntry {
   notes: string;
 }
 
+export type DocumentRole = 'contract' | 'invoice' | 'price-change' | 'cancellation' | 'other';
+
+/** A Paperless document linked to a contract. Only the link endpoints change these. */
+export interface DocumentLink {
+  documentId: number;
+  role: DocumentRole;
+  source: 'manual' | 'rule' | 'ai';
+  linkedAt: string;
+}
+
 export interface Contract {
   id: string;
   contractId: string;
@@ -37,6 +47,7 @@ export interface Contract {
   customFields?: Record<string, string>; // Dynamic key-value pairs for additional info
   attachments?: ContractAttachment[];
   documentLink?: string;
+  documents?: DocumentLink[];
   // Custom Paperless tag (falls back to c:<short-uuid> if not set)
   paperlessTag?: string;
   // Custom Paperless correspondent name to also match documents by

@@ -1,1013 +1,248 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate, useLocation, useSearchParams, Link } from 'react-router-dom';
-import { Contract } from '@/types/contract';
-import { useContractStorage } from '@/hooks/useContractStorage';
-import { ContractCard } from '@/components/ContractCard';
-import { ContractForm } from '@/components/ContractForm';
-import { ThemeToggle } from '@/components/ThemeToggle';
-import { ContractNavigation } from '@/components/ContractNavigation';
+import { useCallback, useEffect, useMemo } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Loader2, Pencil, Pin, User } from 'lucide-react';
+import { Contract, ContractFilters } from '@/types/contract';
+import { useContracts } from '@/contexts/ContractsContext';
+import { useContractDialogs } from '@/contexts/ContractDialogsContext';
+import { usePaperlessDocuments } from '@/hooks/usePaperlessDocuments';
+import { useDocumentLinks } from '@/hooks/useReview';
+import { getFrequencyDisplayName } from '@/config/frequencies';
+import { filterContracts, getActiveFilters, parseFilters, serializeFilters } from '@/lib/contractFilters';
+import { formatCurrency } from '@/lib/currencyFormatter';
+import { daysUntil, formatDate } from '@/lib/dates';
+import { shouldIgnoreShortcut } from '@/lib/keyboard';
+import { formatRelativeTime } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Chip, StatusChip } from '@/components/Chip';
+import { DataQualityScore } from '@/components/DataQualityScore';
 import { NotesSection } from '@/components/NotesSection';
 import { PaperlessDocuments } from '@/components/PaperlessDocuments';
-import { useContractNavigation } from '@/hooks/useContractNavigation';
-import { usePaperlessDocuments } from '@/hooks/usePaperlessDocuments';
-import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { 
-  ArrowLeft, 
-  Edit, 
-  Trash2,
-  Loader2,
-  FileX,
-  ExternalLink,
-  Settings,
-  PenTool,
-  Download,
-  Copy,
-  Star,
-  X,
-  TrendingUp,
-  CheckCircle2,
-  AlertTriangle
-} from 'lucide-react';
-import { smartApi } from '@/services/smartApi';
-import { useToast } from '@/hooks/use-toast';
-import { DataQualityScore } from '@/components/DataQualityScore';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ContractActionsMenu } from '@/components/contracts/ContractActionsMenu';
+import { CategoryChip, ContractFlags } from '@/components/contracts/ContractChips';
+import { EndDate } from '@/components/contracts/EndDate';
+import { ConnectionsPanel } from '@/components/detail/ConnectionsPanel';
+import { DetailsPanel } from '@/components/detail/DetailsPanel';
+import { InlineEdit } from '@/components/detail/InlineEdit';
 
-// Helper function to get the correct base path
-const getBasePath = () => {
-  return window.location.pathname.includes('/contracts/') ? '/contracts' : '';
+const Fact = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <div className="min-w-0 bg-card px-4 py-3">
+    <dt className="text-xs text-muted-foreground">{label}</dt>
+    <dd className="mt-0.5 break-words text-sm font-medium">{children}</dd>
+  </div>
+);
+
+/** Connected contracts that have ended or end within 30 days. */
+const isEnding = (contract: Contract) => {
+  if (['cancelled', 'terminated', 'closed'].includes(contract.status)) return true;
+  const days = daysUntil(contract.endDate);
+  return days !== null && Math.abs(days) <= 30;
 };
 
 const ContractDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const location = useLocation();
-  const [searchParams] = useSearchParams();
-  const { toast } = useToast();
-  const { 
-    contracts, 
-    loading, 
-    updateContract, 
-    deleteContract 
-  } = useContractStorage();
+  const { search } = useLocation();
+  const { contracts, loading, updateContract } = useContracts();
+  const { openEdit } = useContractDialogs();
+  const contract = contracts.find((c) => c.id === id);
 
-  const [contract, setContract] = useState<Contract | null>(null);
-  const [isEditFormOpen, setIsEditFormOpen] = useState(false);
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [isFormDirty, setIsFormDirty] = useState(false);
-  const [showUnsavedChangesDialog, setShowUnsavedChangesDialog] = useState(false);
-  const [isInlineEditing, setIsInlineEditing] = useState(false);
-  const [showInlineEditingWarning, setShowInlineEditingWarning] = useState(false);
+  const { documents, isConfigured } = usePaperlessDocuments(contract?.id, contract?.paperlessTag, contract?.paperlessCorrespondent);
+  const { links } = useDocumentLinks(id ?? '');
+  const documentCount = new Set([...documents.map((d) => d.id), ...links.map((l) => l.documentId)]).size;
 
-  // Paperless documents for data quality score
-  const { 
-    documents: paperlessDocuments, 
-    isConfigured: paperlessConfigured 
-  } = usePaperlessDocuments(contract?.id, contract?.paperlessTag, contract?.paperlessCorrespondent);
+  // Previous and next follow the filters of the list this page was opened from.
+  const filters = useMemo(() => parseFilters(new URLSearchParams(search)), [search]);
+  const siblings = useMemo(() => filterContracts(contracts, filters), [contracts, filters]);
+  const index = siblings.findIndex((c) => c.id === id);
+  const goTo = useCallback((target?: Contract) => target && navigate({ pathname: `/contract/${target.id}`, search }), [navigate, search]);
+  const backToList = useCallback(() => navigate({ pathname: '/', search }), [navigate, search]);
 
-  // Derived: connected contracts by user-defined contractId
-  const connectedContracts = React.useMemo(() => {
-    if (!contract?.connections || contract.connections.length === 0) return [] as Contract[];
-    const ids = new Set(contract.connections);
-    return contracts.filter(c => ids.has(c.contractId));
-  }, [contract, contracts]);
-
-  // Derived: connected contracts that are terminating soon. A connected
-  // contract "A" is considered terminating if it is cancelled/terminated/closed
-  // or its endDate is within the next 30 days. When this contract depends on
-  // such a contract, we surface a warning.
-  const terminatingDependencies = React.useMemo(() => {
-    if (connectedContracts.length === 0) return [] as Contract[];
-    const now = Date.now();
-    const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
-
-    return connectedContracts.filter(cc => {
-      const statusTerminating =
-        cc.status === 'cancelled' || cc.status === 'terminated' || cc.status === 'closed';
-      let endDateSoon = false;
-      if (cc.endDate) {
-        const end = new Date(cc.endDate).getTime();
-        if (!Number.isNaN(end)) {
-          endDateSoon = end - now <= THIRTY_DAYS && end - now >= -THIRTY_DAYS;
-        }
-      }
-      return statusTerminating || endDateSoon;
-    });
-  }, [connectedContracts]);
-
-
-
-  // Handle unsaved changes confirmation
-  const handleUnsavedChangesConfirm = () => {
-    setShowUnsavedChangesDialog(false);
-    setIsEditFormOpen(false);
-    setIsFormDirty(false);
-  };
-
-  // Handle unsaved changes cancellation
-  const handleUnsavedChangesCancel = () => {
-    setShowUnsavedChangesDialog(false);
-    // Keep the dialog open for continued editing
-  };
-
-  // Get filtered contracts based on URL parameters for navigation context
-  const filteredContracts = React.useMemo(() => {
-    const searchParams = new URLSearchParams(location.search);
-    let filtered = contracts;
-
-
-
-
-
-    // Apply filters based on URL parameters
-    const status = searchParams.get('status');
-    const category = searchParams.get('category');
-    const familyMember = searchParams.get('familyMember');
-    const company = searchParams.get('company');
-    const frequency = searchParams.get('frequency');
-    const tags = searchParams.get('tags');
-    const needsMoreInfo = searchParams.get('needsMoreInfo');
-    const pinned = searchParams.get('pinned');
-    const search = searchParams.get('search');
-    const sortBy = searchParams.get('sortBy') || 'name';
-    const sortOrder = searchParams.get('sortOrder') || 'asc';
-
-    if (status && status !== 'all') {
-      filtered = filtered.filter(c => c.status === status);
-    }
-    if (category && category !== 'all') {
-      filtered = filtered.filter(c => c.category === category);
-    }
-    if (familyMember && familyMember !== 'all') {
-      filtered = filtered.filter(c => c.familyMember === familyMember);
-    }
-    if (company && company !== 'all') {
-      filtered = filtered.filter(c => c.company === company);
-    }
-    if (frequency && frequency !== 'all') {
-      filtered = filtered.filter(c => c.frequency === frequency);
-    }
-    if (tags) {
-      const tagArray = tags.split(',');
-      filtered = filtered.filter(c => c.tags?.some(tag => tagArray.includes(tag)));
-    }
-    if (needsMoreInfo !== null) {
-      if (needsMoreInfo === 'false') {
-        // "Complete" should show contracts where needsMoreInfo is false OR null/undefined AND not draft
-        filtered = filtered.filter(c => !c.needsMoreInfo && !c.draft);
-      } else {
-        // "Needs Attention" should show contracts where needsMoreInfo is true OR draft is true
-        filtered = filtered.filter(c => c.needsMoreInfo === true || c.draft === true);
-      }
-    }
-    if (pinned !== null) {
-      filtered = filtered.filter(c => c.pinned === (pinned === 'true'));
-    }
-    if (search) {
-      const searchLower = search.toLowerCase();
-      filtered = filtered.filter(c =>
-        c.name.toLowerCase().includes(searchLower) ||
-        c.company.toLowerCase().includes(searchLower) ||
-        c.contractId.toLowerCase().includes(searchLower) ||
-        c.description?.toLowerCase().includes(searchLower) ||
-        c.tags?.some(tag => tag.toLowerCase().includes(searchLower)) ||
-        c.notes?.toLowerCase().includes(searchLower) ||
-        c.familyMember?.toLowerCase().includes(searchLower)
-      );
-    }
-
-    // Sort contracts
-    filtered.sort((a, b) => {
-      let aValue: any, bValue: any;
-      
-      switch (sortBy) {
-        case 'name':
-          aValue = a.name.toLowerCase();
-          bValue = b.name.toLowerCase();
-          break;
-        case 'amount':
-          aValue = a.amount ?? 0;
-          bValue = b.amount ?? 0;
-          break;
-        case 'createdAt':
-          aValue = a.createdAt;
-          bValue = b.createdAt;
-          break;
-        case 'updatedAt':
-          aValue = a.updatedAt;
-          bValue = b.updatedAt;
-          break;
-        default:
-          aValue = a.name.toLowerCase();
-          bValue = b.name.toLowerCase();
-      }
-
-      if (sortOrder === 'desc') {
-        return bValue > aValue ? 1 : -1;
-      }
-      return aValue > bValue ? 1 : -1;
-    });
-
-
-
-    return filtered;
-  }, [contracts, location.search]);
-
-  // Use navigation hook
-  const navigation = useContractNavigation({
-    contracts: filteredContracts,
-    currentContractId: id
-  });
-
-
-
-
-  
-
-
-  // Find the contract by ID
   useEffect(() => {
-    if (!loading && contracts.length > 0 && id) {
-      const foundContract = contracts.find(c => c.id === id);
-      setContract(foundContract || null);
-    }
-  }, [contracts, id, loading]);
-
-
-
-  // Handle keyboard navigation
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      // ESC key handling
-      if (event.key === 'Escape') {
-        if (isEditFormOpen) {
-          // ESC should close the edit form modal
-          if (isFormDirty) {
-            setShowUnsavedChangesDialog(true);
-          } else {
-            setIsEditFormOpen(false);
-            setIsFormDirty(false);
-          }
-          return;
-        } else if (isInlineEditing) {
-          setShowInlineEditingWarning(true);
-        } else {
-          navigate(`${getBasePath()}/`);
-        }
-      }
-      
-      // Arrow key navigation (only when not editing and navigation is ready)
-      if (!isEditFormOpen && !isInlineEditing && navigation && filteredContracts.length > 1) {
-        if (event.key === 'ArrowRight' && navigation.hasNext) {
-          event.preventDefault();
-          navigation.goToNext();
-        } else if (event.key === 'ArrowLeft' && navigation.hasPrevious) {
-          event.preventDefault();
-          navigation.goToPrevious();
-        } else if (event.key === 'Home') {
-          event.preventDefault();
-          navigation.goToFirst();
-        } else if (event.key === 'End') {
-          event.preventDefault();
-          navigation.goToLast();
-        }
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [navigate, isEditFormOpen, isInlineEditing, navigation, filteredContracts.length, isFormDirty]);
-
-  // Navigation protection when inline editing is active
-  useEffect(() => {
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (isInlineEditing) {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (shouldIgnoreShortcut(event)) return;
+      if (event.key === 'Escape') return backToList();
+      if (index < 0 || siblings.length < 2) return;
+      const target = {
+        ArrowLeft: siblings[index - 1],
+        ArrowRight: siblings[index + 1],
+        Home: siblings[0],
+        End: siblings[siblings.length - 1],
+      }[event.key];
+      if (target && target.id !== id) {
         event.preventDefault();
-        event.returnValue = 'You have unsaved inline editing changes. Are you sure you want to leave?';
-        return 'You have unsaved inline editing changes. Are you sure you want to leave?';
+        goTo(target);
       }
     };
-
-    const handlePopState = (event: PopStateEvent) => {
-      if (isInlineEditing) {
-        event.preventDefault();
-        setShowInlineEditingWarning(true);
-        // Push the current state back to prevent navigation
-        window.history.pushState(null, '', window.location.href);
-      }
-    };
-
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    window.addEventListener('popstate', handlePopState);
-    
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-      window.removeEventListener('popstate', handlePopState);
-    };
-  }, [isInlineEditing]);
-
-  const handleEdit = (updatedContract: Omit<Contract, 'id' | 'createdAt' | 'updatedAt'>) => {
-    if (contract) {
-      updateContract(contract.id, updatedContract);
-      setIsEditFormOpen(false);
-    }
-  };
-
-  const handleDelete = async () => {
-    if (contract) {
-      await deleteContract(contract.id);
-      navigate(`${getBasePath()}/`);
-    }
-  };
-
-  const handleFilter = (filterType: string, value: string) => {
-    // Navigate back to home with filter applied
-    const searchParams = new URLSearchParams();
-    if (filterType === 'tags') {
-      searchParams.set('tags', value);
-    } else {
-      searchParams.set(filterType, value);
-    }
-    navigate(`${getBasePath()}/?${searchParams.toString()}`);
-  };
-
-
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [backToList, goTo, id, index, siblings]);
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background">
-        <div className="container mx-auto px-4 py-6 sm:py-8">
-          <div className="flex items-center justify-center min-h-[400px]">
-            <div className="flex flex-col items-center gap-4">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              <p className="text-muted-foreground">Loading contract details...</p>
-            </div>
-          </div>
-        </div>
+      <div className="flex min-h-[50vh] items-center justify-center gap-3 text-muted-foreground">
+        <Loader2 className="h-5 w-5 animate-spin" />
+        Loading contract…
       </div>
     );
   }
 
   if (!contract) {
     return (
-      <div className="min-h-screen bg-background">
-        <div className="container mx-auto px-4 py-6 sm:py-8">
-          <div className="flex items-center justify-center min-h-[400px]">
-            <div className="flex flex-col items-center gap-4 text-center">
-              <FileX className="h-16 w-16 sm:h-24 sm:w-24 text-muted-foreground" />
-              <h1 className="text-xl sm:text-2xl font-semibold text-foreground">Contract Not Found</h1>
-              <p className="text-muted-foreground text-sm sm:text-base">The contract you're looking for doesn't exist or has been deleted.</p>
-              <Button asChild className="mt-4">
-                <Link to={`${getBasePath()}/`}>Back to Contracts</Link>
-              </Button>
-            </div>
-          </div>
+      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 text-center">
+        <div>
+          <h1 className="text-lg font-semibold">Contract not found</h1>
+          <p className="text-sm text-muted-foreground">It may have been deleted.</p>
         </div>
+        <Button asChild>
+          <Link to="/">Back to contracts</Link>
+        </Button>
       </div>
     );
   }
 
+  // Failures already show a toast.
+  const update = (contractId: string, patch: Partial<Contract>) => void updateContract(contractId, patch).catch(() => undefined);
+  const showFiltered = (patch: Partial<ContractFilters>) =>
+    navigate({ pathname: '/', search: serializeFilters({ sortBy: 'updatedAt', sortOrder: 'desc', ...patch }).toString() });
+  const showBy = <K extends keyof ContractFilters>(key: K, value: ContractFilters[K]) => showFiltered({ [key]: value });
+  const activeFilters = search ? getActiveFilters(filters) : [];
+  const ending = contracts.filter((c) => contract.connections?.includes(c.contractId) && isEnding(c));
+
   return (
-    <div className="min-h-screen bg-background">
-      {/* Inline Editing Active Banner */}
-      {isInlineEditing && (
-        <div className="bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-800">
-          <div className="container mx-auto px-4 py-3">
-            <div className="flex items-center justify-center gap-2 text-amber-800 dark:text-amber-200">
-              <PenTool className="h-4 w-4" />
-              <span className="text-sm font-medium">
-                Inline editing active - Save your changes before leaving the page!
+    <div className="space-y-5" key={contract.id}>
+      <div className="flex items-center justify-between gap-2">
+        <Button variant="ghost" size="sm" className="-ml-3 min-w-0 text-muted-foreground" onClick={backToList}>
+          <ArrowLeft />
+          <span className="truncate">Contracts{activeFilters.length > 0 && `: ${activeFilters.map((f) => f.label).join(', ')}`}</span>
+        </Button>
+        {index >= 0 && siblings.length > 1 && (
+          <div className="flex shrink-0 items-center gap-1 text-sm text-muted-foreground">
+            <span className="tabular-nums">
+              {index + 1} of {siblings.length}
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              disabled={index === 0}
+              onClick={() => goTo(siblings[index - 1])}
+              aria-label="Previous contract"
+              title={siblings[index - 1]?.name}
+            >
+              <ChevronLeft />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              disabled={index === siblings.length - 1}
+              onClick={() => goTo(siblings[index + 1])}
+              aria-label="Next contract"
+              title={siblings[index + 1]?.name}
+            >
+              <ChevronRight />
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl font-semibold leading-tight tracking-tight">
+            <InlineEdit label="name" value={contract.name} isValid={Boolean} onSave={(name) => update(contract.id, { name })}>
+              {contract.pinned && <Pin className="mr-2 inline h-4 w-4 fill-current text-primary" aria-label="Pinned" />}
+              {contract.name}
+            </InlineEdit>
+          </h1>
+          <div className="mt-1 text-muted-foreground">
+            <InlineEdit label="company" value={contract.company || ''} onSave={(company) => update(contract.id, { company })}>
+              {contract.company || 'Add company'}
+            </InlineEdit>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {contract.status === 'active' && <StatusChip status="active" onClick={() => showBy('status', 'active')} />}
+            <ContractFlags contract={contract} onFilter={showBy} />
+            <CategoryChip contract={contract} onFilter={showBy} />
+            {contract.familyMember && (
+              <Chip onClick={() => showBy('familyMember', contract.familyMember!.trim())} title="Show contracts of this person">
+                <User />
+                {contract.familyMember}
+              </Chip>
+            )}
+          </div>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <Button variant="outline" onClick={() => update(contract.id, {})} title="Nothing to do; marks the contract as updated today">
+            <CheckCircle2 />
+            Checked
+          </Button>
+          <Button onClick={() => openEdit(contract)}>
+            <Pencil />
+            Edit
+          </Button>
+          <ContractActionsMenu contract={contract} detail onDeleted={() => navigate({ pathname: '/', search }, { replace: true })} />
+        </div>
+      </header>
+
+      {ending.length > 0 && (
+        <div className="flex gap-3 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+          <p>
+            Connected and ended or ending soon:{' '}
+            {ending.map((c, i) => (
+              <span key={c.id}>
+                {i > 0 && ', '}
+                <Link to={{ pathname: `/contract/${c.id}`, search }} className="font-medium underline">
+                  {c.name}
+                </Link>
               </span>
-            </div>
-          </div>
-        </div>
-      )}
-      
-      {/* Header */}
-      <div className="bg-black text-white border-b border-gray-700 shadow-sm">
-        <div className="container mx-auto px-4 py-4 sm:py-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => navigate(`${getBasePath()}/`)}
-                className="text-white hover:bg-white/10 hover:scale-105 p-2 transition-all duration-200"
-              >
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
-            </div>
-            <div className="flex items-center gap-2 sm:gap-3">
-              <ThemeToggle />
-            </div>
-          </div>
-        </div>
-      </div>
-
-              {/* Navigation Bar */}
-      {filteredContracts.length > 1 && navigation && navigation.currentIndex > 0 && (
-        <div className="bg-muted/50 border-b">
-          <div className="container mx-auto px-4 py-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                {/* Position Indicator - Moved to front */}
-                {navigation.currentIndex > 0 && navigation.totalContracts > 1 && (
-                  <Badge variant="secondary" className="px-3 py-1 font-medium">
-                    {navigation.currentIndex} of {navigation.totalContracts}
-                  </Badge>
-                )}
-
-                {/* Show current filter context */}
-                <div className="flex items-center gap-2 text-xs">
-                  {location.search && (
-                    <div className="flex items-center gap-2">
-                      <span className="text-muted-foreground font-medium">Active Filters:</span>
-                      {(() => {
-                        const params = new URLSearchParams(location.search);
-                        const activeFilters = [];
-                        
-                        if (params.get('status')) activeFilters.push(`Status: ${params.get('status')}`);
-                        if (params.get('category')) activeFilters.push(`Category: ${params.get('category')}`);
-                        if (params.get('familyMember')) activeFilters.push(`Family Member: ${params.get('familyMember')}`);
-                        if (params.get('company')) activeFilters.push(`Company: ${params.get('company')}`);
-                        if (params.get('frequency')) activeFilters.push(`Frequency: ${params.get('frequency')}`);
-                        if (params.get('tags')) activeFilters.push(`Tags: ${params.get('tags')}`);
-                        if (params.get('search')) activeFilters.push(`Search: "${params.get('search')}"`);
-                        if (params.get('needsMoreInfo')) {
-                          const needsInfoValue = params.get('needsMoreInfo');
-                          if (needsInfoValue === 'true') {
-                            activeFilters.push('Needs Info: Yes');
-                          } else if (needsInfoValue === 'false') {
-                            activeFilters.push('Needs Info: No');
-                          }
-                        }
-                        if (params.get('pinned')) activeFilters.push(`Pinned: ${params.get('pinned') === 'true' ? 'Yes' : 'No'}`);
-                        
-                        return activeFilters.map((filter, index) => (
-                          <Badge key={index} variant="outline" className="text-xs px-2 py-1">
-                            {filter}
-                          </Badge>
-                        ));
-                      })()}
-                    </div>
-                  )}
-                </div>
-              </div>
-              {navigation.currentIndex > 0 && navigation.totalContracts > 1 && (
-                <ContractNavigation
-                  currentIndex={navigation.currentIndex}
-                  totalContracts={navigation.totalContracts}
-                  hasNext={navigation.hasNext}
-                  hasPrevious={navigation.hasPrevious}
-                  onNext={navigation.goToNext}
-                  onPrevious={navigation.goToPrevious}
-                  onFirst={navigation.goToFirst}
-                  onLast={navigation.goToLast}
-                  onShowList={() => navigate(`${getBasePath()}/${location.search}`)}
-                  previousContract={navigation.previousContract}
-                  nextContract={navigation.nextContract}
-                />
-              )}
-            </div>
-          </div>
+            ))}
+            . Do you need to cancel this contract too?
+          </p>
         </div>
       )}
 
-      <div className="container mx-auto px-4 py-6 sm:py-8">
-        {/* Contract Details */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Main Contract Info */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Dependency warnings: connected contracts terminating soon */}
-            {terminatingDependencies.length > 0 && (
-              <Alert variant="destructive">
-                <AlertTriangle className="h-4 w-4" />
-                <AlertTitle>Connected contract terminating soon</AlertTitle>
-                <AlertDescription>
-                  {terminatingDependencies.map(dep => (
-                    <div key={dep.id} className="mt-1">
-                      A connected contract (
-                      <Link
-                        to={`${getBasePath()}/contract/${dep.id}${location.search}`}
-                        className="font-medium underline hover:no-underline"
-                      >
-                        {dep.name}
-                      </Link>
-                      ) is terminating soon. Do you need to cancel this contract too?
-                    </div>
-                  ))}
-                </AlertDescription>
-              </Alert>
-            )}
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-3">
+        <Fact label="Cost">
+          <InlineEdit
+            label="amount"
+            type="number"
+            value={String(contract.amount ?? 0)}
+            isValid={(v) => parseFloat(v) >= 0}
+            onSave={(v) => update(contract.id, { amount: parseFloat(v) })}
+          >
+            <span className="tabular-nums">{formatCurrency(contract.amount, contract.currency)}</span>{' '}
+            <span className="font-normal text-muted-foreground">{getFrequencyDisplayName(contract.frequency).toLowerCase()}</span>
+          </InlineEdit>
+        </Fact>
+        <Fact label="Term">
+          <EndDate contract={contract} />
+          <span className="block font-normal text-muted-foreground">Since {formatDate(contract.startDate)}</span>
+        </Fact>
+        <Fact label="Contract ID">{contract.contractId}</Fact>
+        <Fact label="Reference">{contract.reference || '–'}</Fact>
+        <Fact label="Last updated">
+          <span title={formatDate(contract.updatedAt)}>{formatRelativeTime(contract.updatedAt)}</span>
+        </Fact>
+        <Fact label="Created">{formatDate(contract.createdAt)}</Fact>
+      </dl>
 
-            <ContractCard
-              contract={contract}
-              onEdit={() => setIsEditFormOpen(true)}
-              onDelete={() => setDeleteConfirmOpen(true)}
-              onUpdate={updateContract}
-              onFilter={handleFilter}
-              isDetailPage={true}
-              onInlineEditingChange={setIsInlineEditing}
-            />
-            
-            {/* Paperless Documents */}
-            <PaperlessDocuments contractId={contract.id} contractName={contract.name} company={contract.company} paperlessTag={contract.paperlessTag} paperlessCorrespondent={contract.paperlessCorrespondent} />
-          </div>
-
-          {/* Sidebar */}
-          <div className="space-y-4">
-            {/* Quick Actions */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Quick Actions</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <Button
-                  variant="outline"
-                  className="w-full"
-                  size="sm"
-                  onClick={() => setIsEditFormOpen(true)}
-                >
-                  <Edit className="h-4 w-4 mr-2" />
-                  Edit Contract
-                </Button>
-                <Button 
-                  variant="outline" 
-                  className="w-full" 
-                  size="sm"
-                  onClick={async () => {
-                    if (contract) {
-                      try {
-                        toast({
-                          title: "Generating Markdown...",
-                          description: "Please wait while we generate your markdown document.",
-                        });
-                        
-                        await smartApi.exportContractToMarkdown(contract.id);
-                        
-                        toast({
-                          title: "Markdown Generated Successfully!",
-                          description: "Your contract markdown has been downloaded.",
-                          variant: "default",
-                        });
-                      } catch (error) {
-                        console.error('Failed to export contract:', error);
-                        
-                        const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-                        toast({
-                          title: "Markdown Generation Failed",
-                          description: errorMessage,
-                          variant: "destructive",
-                        });
-                      }
-                    }
-                  }}
-                >
-                  <Download className="h-4 w-4 mr-2" />
-                  Export to Markdown
-                </Button>
-
-                {/* Copy Contract Button */}
-                <Button 
-                  variant="outline" 
-                  className="w-full" 
-                  size="sm"
-                  onClick={() => {
-                    toast({
-                      title: "Copy Contract",
-                      description: "Use the copy button on the main contracts page to duplicate this contract.",
-                      variant: "default",
-                    });
-                  }}
-                >
-                  <Copy className="h-4 w-4 mr-2" />
-                  Copy Contract
-                </Button>
-
-                {/* Mark as Checked Button - refreshes the last-updated time without changing data */}
-                <Button
-                  variant="outline"
-                  className="w-full"
-                  size="sm"
-                  onClick={() => {
-                    if (contract) {
-                      updateContract(contract.id, {});
-                      toast({
-                        title: "Marked as Checked!",
-                        description: "Nothing to do — last-updated time refreshed.",
-                        variant: "default",
-                      });
-                    }
-                  }}
-                >
-                  <CheckCircle2 className="h-4 w-4 mr-2" />
-                  Checked, Nothing To Do
-                </Button>
-
-                {/* Pin/Unpin Contract Button */}
-                <Button 
-                  variant={contract.pinned ? "default" : "outline"}
-                  className="w-full"
-                  size="sm"
-                  onClick={() => {
-                    if (contract) {
-                      updateContract(contract.id, { pinned: !contract.pinned });
-                      toast({
-                        title: contract.pinned ? "Contract Unpinned!" : "Contract Pinned!",
-                        description: contract.pinned ? "Contract has been unpinned." : "Contract has been pinned to the top.",
-                        variant: "default",
-                      });
-                    }
-                  }}
-                >
-                  <Star className="h-4 w-4 mr-2" />
-                  {contract.pinned ? 'Unpin Contract' : 'Pin Contract'}
-                </Button>
-
-                {/* Close Contract Button - Only show for expired contracts */}
-                {contract.status === 'expired' && (
-                  <Button 
-                    variant="outline" 
-                    className="w-full hover:bg-destructive hover:text-destructive-foreground" 
-                    size="sm"
-                    onClick={() => {
-                      if (contract) {
-                        updateContract(contract.id, { status: 'closed' });
-                        toast({
-                          title: "Contract Closed!",
-                          description: "Expired contract has been marked as closed.",
-                          variant: "default",
-                        });
-                      }
-                    }}
-                  >
-                    <X className="h-4 w-4 mr-2" />
-                    Close Contract
-                  </Button>
-                )}
-
-                {/* Draft Toggle Button - Always show, toggle between draft/non-draft */}
-                <Button 
-                  variant={contract.draft ? "default" : "outline"}
-                  className="w-full"
-                  size="sm"
-                  onClick={() => {
-                    if (contract) {
-                      updateContract(contract.id, { draft: !contract.draft });
-                      toast({
-                        title: contract.draft ? "Draft Removed!" : "Contract Converted to Draft!",
-                        description: contract.draft ? "Contract is no longer a draft." : "Contract has been marked as a draft.",
-                        variant: "default",
-                      });
-                    }
-                  }}
-                >
-                  <PenTool className="h-4 w-4 mr-2" />
-                  {contract.draft ? 'Remove Draft Status' : 'Convert to Draft'}
-                </Button>
-
-                {/* Need More Info Button - Always show, toggle the needsMoreInfo flag */}
-                <Button 
-                  variant={contract.needsMoreInfo ? "default" : "outline"}
-                  className="w-full"
-                  size="sm"
-                  onClick={() => {
-                    if (contract) {
-                      updateContract(contract.id, { needsMoreInfo: !contract.needsMoreInfo });
-                      toast({
-                        title: contract.needsMoreInfo ? "Info Flag Removed!" : "Contract Flagged for More Info!",
-                        description: contract.needsMoreInfo ? "Contract no longer needs more information." : "Contract has been marked as needing more information.",
-                        variant: "default",
-                      });
-                    }
-                  }}
-                >
-                  <Settings className="h-4 w-4 mr-2" />
-                  {contract.needsMoreInfo ? 'Remove Info Flag' : 'Need More Info'}
-                </Button>
-
-                {/* Mark for Optimization Button - Always show, toggle the optimizable flag */}
-                <Button 
-                  variant={contract.optimizable ? "default" : "outline"}
-                  className="w-full"
-                  size="sm"
-                  onClick={() => {
-                    if (contract) {
-                      updateContract(contract.id, { optimizable: !contract.optimizable });
-                      toast({
-                        title: contract.optimizable ? "Optimization Flag Removed!" : "Contract Marked for Optimization!",
-                        description: contract.optimizable ? "Contract is no longer marked for optimization." : "Contract has been marked for potential optimization.",
-                        variant: "default",
-                      });
-                    }
-                  }}
-                >
-                  <TrendingUp className="h-4 w-4 mr-2" />
-                  {contract.optimizable ? 'Remove Optimization Flag' : 'Mark for Optimization'}
-                </Button>
-
-                <Button 
-                  variant="destructive" 
-                  className="w-full" 
-                  size="sm"
-                  onClick={() => setDeleteConfirmOpen(true)}
-                >
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Delete Contract
-                </Button>
-
-
-              </CardContent>
-            </Card>
-
-            {/* Connected Contracts */}
-            {connectedContracts.length > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Connected Contracts</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="flex flex-wrap gap-2">
-                    {connectedContracts.map(cc => (
-                      <Link key={cc.id} to={`${getBasePath()}/contract/${cc.id}${location.search}`} className="px-2 py-1 text-sm rounded border bg-muted hover:bg-accent transition-colors">
-                        {cc.contractId} — {cc.name}
-                      </Link>
-                    ))}
-                  </div>
-                  {/* Back-link suggestions */}
-                  {contract?.connections && connectedContracts.length > 0 && (
-                    <div className="text-xs text-muted-foreground">
-                      {connectedContracts.filter(cc => !(cc.connections || []).includes(contract!.contractId)).length > 0 && (
-                        <div className="flex flex-wrap gap-2 items-center">
-                          <span>Missing back-links for:</span>
-                          {connectedContracts.filter(cc => !(cc.connections || []).includes(contract!.contractId)).map(cc => (
-                            <Button key={cc.id} variant="outline" size="sm" className="h-6 px-2" onClick={() => updateContract(cc.id, { connections: Array.from(new Set([...(cc.connections || []), contract!.contractId])) })}>
-                              Add to {cc.contractId}
-                            </Button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {/* Inline editor */}
-                  <div className="pt-2 border-t">
-                    <div className="text-sm font-medium mb-2">Edit Connections</div>
-                    <div className="flex flex-wrap gap-2 mb-2">
-                      {(contract?.connections || []).map(cid => (
-                        <div key={cid} className="flex items-center gap-1 px-2 py-1 bg-muted rounded border">
-                          <span className="text-xs">{cid}</span>
-                          <Button type="button" variant="ghost" size="sm" className="h-5 px-1" onClick={() => contract && updateContract(contract.id, { connections: (contract.connections || []).filter(x => x !== cid) })}>
-                            <X className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="flex gap-2 items-center">
-                      <Select onValueChange={(value) => {
-                        if (!value || !contract) return;
-                        const next = new Set(contract.connections || []);
-                        next.add(value);
-                        updateContract(contract.id, { connections: Array.from(next) });
-                      }}>
-                        <SelectTrigger className="w-full h-8 text-sm">
-                          <SelectValue placeholder="Add connection by Contract ID" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {contracts
-                            .map(c => c.contractId)
-                            .filter(id => id && id !== contract?.contractId)
-                            .sort()
-                            .map(id => (
-                              <SelectItem key={id} value={id}>{id}</SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Data Quality Score */}
-            <DataQualityScore 
-              contract={contract} 
-              onEdit={() => setIsEditFormOpen(true)}
-              paperlessDocumentCount={paperlessDocuments.length}
-              paperlessConfigured={paperlessConfigured}
-            />
-
-            {/* Contract Overview */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2">
-                  Overview
-                  <Edit 
-                    className="h-4 w-4 text-muted-foreground cursor-pointer hover:text-foreground transition-colors" 
-                    onClick={() => setIsEditFormOpen(true)}
-                  />
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex justify-between items-center">
-                  <span className="text-sm text-muted-foreground">Contract ID:</span>
-                  <span className="text-sm font-mono font-medium">{contract.contractId}</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-sm text-muted-foreground">Start Date:</span>
-                  <span 
-                    className="text-sm font-medium cursor-pointer hover:bg-muted/50 px-2 py-1 rounded transition-colors"
-                    onClick={() => setIsEditFormOpen(true)}
-                    title="Click to edit contract"
-                  >
-                    {new Date(contract.startDate).toLocaleDateString()}
-                  </span>
-                </div>
-                {contract.endDate && (
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm text-muted-foreground">End Date:</span>
-                    <span 
-                      className="text-sm font-medium cursor-pointer hover:bg-muted/50 px-2 py-1 rounded transition-colors"
-                      onClick={() => setIsEditFormOpen(true)}
-                      title="Click to edit contract"
-                    >
-                      {new Date(contract.endDate).toLocaleDateString()}
-                    </span>
-                  </div>
-                )}
-                <div className="flex justify-between items-center">
-                  <span className="text-sm text-muted-foreground">Last Updated:</span>
-                  <span className="text-sm font-medium">{new Date(contract.updatedAt).toLocaleDateString()}</span>
-                </div>
-                {contract.pinned && (
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm text-muted-foreground">Pinned:</span>
-                    <span className="text-sm font-medium text-yellow-600">✓ Yes</span>
-                  </div>
-                )}
-                {contract.draft && (
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm text-muted-foreground">Draft:</span>
-                    <span className="text-sm font-medium text-blue-600">✓ Yes</span>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Notes Section */}
-            <NotesSection
-              contract={contract}
-              onUpdate={updateContract}
-            />
-          </div>
+      <div className="grid items-start gap-5 lg:grid-cols-3">
+        <div className="min-w-0 space-y-5 lg:col-span-2">
+          <PaperlessDocuments contract={contract} />
+          <DetailsPanel contract={contract} onEdit={() => openEdit(contract)} onTag={(tag) => showFiltered({ tags: [tag] })} />
         </div>
-      </div>
-
-      {/* Edit Form Modal */}
-      {isEditFormOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          {/* Backdrop */}
-          <div 
-            className="fixed inset-0 bg-black/80 backdrop-blur-sm"
-            onClick={() => {
-              if (isFormDirty) {
-                setShowUnsavedChangesDialog(true);
-              } else {
-                setIsEditFormOpen(false);
-                setIsFormDirty(false);
-              }
-            }}
+        <div className="min-w-0 space-y-5">
+          <NotesSection contract={contract} onUpdate={updateContract} />
+          <ConnectionsPanel contract={contract} contracts={contracts} onUpdate={update} />
+          <DataQualityScore
+            contract={contract}
+            onEdit={() => openEdit(contract)}
+            paperlessDocumentCount={documentCount}
+            paperlessConfigured={isConfigured}
           />
-          
-          {/* Modal Content */}
-          <div className="relative bg-background rounded-lg shadow-xl max-w-5xl w-[90vw] max-h-[90vh] overflow-y-auto scrollbar-thin border">
-            {/* Header */}
-            <div className="flex items-center justify-between p-6 border-b">
-              <div>
-                <h2 className="text-lg font-semibold">Edit Contract</h2>
-                <p className="text-sm text-muted-foreground">
-                  Edit the contract details below. All changes will be saved when you submit the form.
-                </p>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  if (isFormDirty) {
-                    setShowUnsavedChangesDialog(true);
-                  } else {
-                    setIsEditFormOpen(false);
-                    setIsFormDirty(false);
-                  }
-                }}
-                className="h-8 w-8 p-0"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-            
-            {/* Form Content */}
-            <div className="p-6">
-              <ContractForm
-                contract={contract}
-                existingContracts={contracts}
-                onSubmit={handleEdit}
-                onCancel={() => {
-                  if (isFormDirty) {
-                    setShowUnsavedChangesDialog(true);
-                  } else {
-                    setIsEditFormOpen(false);
-                    setIsFormDirty(false);
-                  }
-                }}
-                onDirtyStateChange={setIsFormDirty}
-              />
-            </div>
-          </div>
         </div>
-      )}
-
-      {/* Delete Confirmation Dialog */}
-      <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete Contract</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete "{contract.name}"? This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={handleDelete} 
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Unsaved Changes Confirmation Dialog */}
-      <AlertDialog open={showUnsavedChangesDialog} onOpenChange={setShowUnsavedChangesDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Unsaved Changes</AlertDialogTitle>
-            <AlertDialogDescription>
-              You have unsaved changes in the form. Are you sure you want to close without saving? All changes will be lost.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={handleUnsavedChangesCancel}>
-              Continue Editing
-            </AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={handleUnsavedChangesConfirm}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              Discard Changes
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Inline Editing Warning Dialog */}
-      <AlertDialog open={showInlineEditingWarning} onOpenChange={setShowInlineEditingWarning}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Unsaved Inline Changes</AlertDialogTitle>
-            <AlertDialogDescription>
-              You have unsaved inline editing changes. If you leave now, all your changes will be lost. 
-              Please save your changes first or continue editing.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setShowInlineEditingWarning(false)}>
-              Continue Editing
-            </AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={() => {
-                setShowInlineEditingWarning(false);
-                // Allow navigation but warn about data loss
-                if (window.confirm('Are you sure you want to discard your unsaved changes? This action cannot be undone.')) {
-                  navigate(`${getBasePath()}/`);
-                }
-              }}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              Discard Changes & Leave
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      </div>
     </div>
   );
 };
 
 export default ContractDetail;
-

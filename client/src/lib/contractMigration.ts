@@ -23,7 +23,8 @@ interface LegacyContract {
   };
   notes?: string;
   tags?: string[];
-  attachments?: any[];
+  attachments?: Contract['attachments'];
+  documents?: Contract['documents'];
   documentLink?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -61,6 +62,7 @@ export const migrateContract = (legacyContract: LegacyContract): MigrationResult
     tags: legacyContract.tags || [],
     attachments: legacyContract.attachments || [],
     documentLink: legacyContract.documentLink,
+    ...(legacyContract.documents && { documents: legacyContract.documents }),
     createdAt: legacyContract.createdAt || new Date().toISOString(),
     updatedAt: legacyContract.updatedAt || new Date().toISOString(),
   };
@@ -180,7 +182,7 @@ const migrateContactInfo = (
 /**
  * Checks if a contract needs migration
  */
-export const needsMigration = (contract: any): boolean => {
+export const needsMigration = (contract: { paymentInfo?: unknown; status?: string; contactInfo?: unknown }): boolean => {
   // Only migrate if contract has legacy paymentInfo structure
   if (contract.paymentInfo !== undefined) {
     return true;

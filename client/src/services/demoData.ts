@@ -1,4 +1,4 @@
-import { Contract } from '../types/contract';
+import { Contract, CreateContractRequest } from '../types/contract';
 
 // Simple demo contracts for when API is not available
 export const demoContracts: Contract[] = [
@@ -235,14 +235,14 @@ export const demoApi = {
     return contract;
   },
 
-  async createContract(data: any): Promise<{ contract: Contract; created: boolean }> {
+  async createContract(data: CreateContractRequest): Promise<{ contract: Contract; created: boolean }> {
     await new Promise(resolve => setTimeout(resolve, 500));
-    const newContract: Contract = {
+    const newContract = {
       ...data,
       id: `demo-${Date.now()}`,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
-    };
+    } as Contract;
     
     // Add to in-memory demo contracts (not persisted)
     demoContracts.push(newContract);

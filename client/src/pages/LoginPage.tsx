@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Lock, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { appConfig } from '@/config/app';
 
@@ -31,14 +30,9 @@ const LoginPage = () => {
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center px-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader className="text-center">
-          <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-            <Lock className="h-6 w-6 text-primary" />
-          </div>
-          <CardTitle>{appConfig.name}</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <main className="w-full max-w-xs">
+        <h1 className="text-2xl font-semibold tracking-tight">{appConfig.name}</h1>
+        <p className="mb-6 mt-1 text-sm text-muted-foreground">Sign in to see your contracts.</p>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
@@ -50,7 +44,6 @@ const LoginPage = () => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={submitting}
-                placeholder="Enter password"
               />
             </div>
             {error && (
@@ -61,16 +54,15 @@ const LoginPage = () => {
             <Button type="submit" className="w-full" disabled={submitting || !password}>
               {submitting ? (
                 <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Signing in...
+                  <Loader2 className="animate-spin" />
+                  Signing in…
                 </>
               ) : (
                 'Sign in'
               )}
             </Button>
           </form>
-        </CardContent>
-      </Card>
+      </main>
     </div>
   );
 };

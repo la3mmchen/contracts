@@ -40,6 +40,27 @@ const apiFetch = async (input: string, init: RequestInit = {}): Promise<Response
   return response;
 };
 
+/** An error answer from the server, with its status and its own message. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** Calls an endpoint below the API base and turns error answers into ApiError. */
+export const apiRequest = async (path: string, init?: RequestInit): Promise<Response> => {
+  await ensureConfigLoaded();
+  const response = await apiFetch(`${API_BASE}${path}`, init);
+  if (!response.ok) {
+    const body: { error?: string } | null = await response.json().catch(() => null);
+    throw new ApiError(response.status, body?.error || `The server answered with status ${response.status}`);
+  }
+  return response;
+};
+
 export const api = {
   async checkApiHealth(): Promise<{ status: 'ok' | 'error'; message?: string; details?: unknown }> {
     await ensureConfigLoaded();

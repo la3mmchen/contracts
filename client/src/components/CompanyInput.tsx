@@ -8,12 +8,14 @@ interface CompanyInputProps {
   existingContracts: Contract[];
   placeholder?: string;
   required?: boolean;
+  id?: string;
 }
 
 export const CompanyInput: React.FC<CompanyInputProps> = ({
   value,
   onChange,
   existingContracts,
+  id,
   placeholder = "e.g., Netflix Inc., Amazon Web Services, Spotify",
   required = false
 }) => {
@@ -98,6 +100,7 @@ export const CompanyInput: React.FC<CompanyInputProps> = ({
     <div className="relative">
       <Input
         ref={inputRef}
+        id={id}
         value={value}
         onChange={handleInputChange}
         onFocus={handleInputFocus}
@@ -111,12 +114,12 @@ export const CompanyInput: React.FC<CompanyInputProps> = ({
       {showSuggestions && filteredSuggestions.length > 0 && (
         <div
           ref={suggestionsRef}
-          className="absolute z-50 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg max-h-60 overflow-auto"
+          className="absolute z-50 w-full mt-1 bg-popover text-popover-foreground border border-border rounded-md shadow-lg max-h-60 overflow-auto"
         >
           {filteredSuggestions.map((company, index) => (
             <div
               key={index}
-              className="px-3 py-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 text-sm border-b border-gray-100 dark:border-gray-700 last:border-b-0"
+              className="px-3 py-2 cursor-pointer hover:bg-accent text-sm border-b border-border last:border-b-0"
               onClick={() => handleSuggestionClick(company)}
             >
               {company}

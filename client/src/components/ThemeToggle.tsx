@@ -1,129 +1,42 @@
-import React from 'react';
+import { Check, Contrast, Monitor, Moon, Palette, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import { Moon, Sun, Monitor, Check, Palette, Contrast } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useTheme } from '@/hooks/useTheme';
 
+const THEMES = [
+  { value: 'light', label: 'Light', icon: Sun },
+  { value: 'dark', label: 'Dark', icon: Moon },
+  { value: 'sepia', label: 'Sepia', icon: Palette },
+  { value: 'black-and-white', label: 'Black & white', icon: Contrast },
+  { value: 'system', label: 'System', icon: Monitor },
+] as const;
+
 export function ThemeToggle() {
-  const { theme, resolvedTheme, setTheme } = useTheme();
-
-  const getIcon = () => {
-    if (theme === 'system') {
-      return <Monitor className="h-4 w-4" />;
-    }
-    if (theme === 'dark') {
-      return <Moon className="h-4 w-4" />;
-    }
-    if (theme === 'sepia') {
-      return <Palette className="h-4 w-4" />;
-    }
-    if (theme === 'black-and-white') {
-      return <Contrast className="h-4 w-4" />;
-    }
-    return <Sun className="h-4 w-4" />;
-  };
-
-  const getLabel = () => {
-    if (theme === 'system') {
-      return `System (${resolvedTheme === 'dark' ? 'Dark' : resolvedTheme === 'sepia' ? 'Sepia' : resolvedTheme === 'black-and-white' ? 'B&W' : 'Light'})`;
-    }
-    if (theme === 'dark') return 'Dark';
-    if (theme === 'sepia') return 'Sepia';
-    if (theme === 'black-and-white') return 'B&W';
-    return 'Light';
-  };
+  const { theme, setTheme } = useTheme();
+  const current = THEMES.find((t) => t.value === theme) ?? THEMES[4];
 
   return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button 
-                variant="outline" 
-                size="sm" 
-                className="h-9 w-9 p-0 bg-background border-border text-foreground hover:bg-accent hover:border-accent-foreground shadow-sm"
-              >
-                {getIcon()}
-                <span className="sr-only">Toggle theme</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40">
-              <DropdownMenuItem onClick={() => setTheme('light')}>
-                <Sun className="mr-2 h-4 w-4" />
-                <span>Light</span>
-                {theme === 'light' && <Check className="ml-auto h-4 w-4" />}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setTheme('dark')}>
-                <Moon className="mr-2 h-4 w-4" />
-                <span>Dark</span>
-                {theme === 'dark' && <Check className="ml-auto h-4 w-4" />}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setTheme('sepia')}>
-                <Palette className="mr-2 h-4 w-4" />
-                <span>Sepia</span>
-                {theme === 'sepia' && <Check className="ml-auto h-4 w-4" />}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setTheme('black-and-white')}>
-                <Contrast className="mr-2 h-4 w-4" />
-                <span>Black & White</span>
-                {theme === 'black-and-white' && <Check className="ml-auto h-4 w-4" />}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setTheme('system')}>
-                <Monitor className="mr-2 h-4 w-4" />
-                <span>System</span>
-                {theme === 'system' && <Check className="ml-auto h-4 w-4" />}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </TooltipTrigger>
-        <TooltipContent>
-          <p>Theme: {getLabel()}</p>
-          <p className="text-xs text-muted-foreground">Ctrl+Shift+T to toggle</p>
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  );
-}
-
-// Simple toggle button variant for mobile
-export function ThemeToggleSimple() {
-  const { resolvedTheme, toggle } = useTheme();
-
-  return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={toggle}
-            className="h-9 w-9 p-0 bg-background border-border text-foreground hover:bg-accent hover:border-accent-foreground shadow-sm"
-          >
-            {resolvedTheme === 'dark' ? (
-              <Sun className="h-4 w-4" />
-            ) : (
-              <Moon className="h-4 w-4" />
-            )}
-            <span className="sr-only">Toggle theme</span>
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>
-          <p>Switch to {resolvedTheme === 'light' ? 'dark' : 'light'} mode</p>
-          <p className="text-xs text-muted-foreground">Ctrl+Shift+T to toggle</p>
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full justify-start gap-3 text-muted-foreground"
+          title="Next theme: Ctrl+Shift+T"
+        >
+          <current.icon />
+          Theme: {current.label}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-44">
+        {THEMES.map((option) => (
+          <DropdownMenuItem key={option.value} onSelect={() => setTheme(option.value)} className="max-md:py-2.5">
+            <option.icon className="mr-2 h-4 w-4" />
+            {option.label}
+            {option.value === theme && <Check className="ml-auto h-4 w-4" />}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

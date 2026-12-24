@@ -57,7 +57,7 @@ export function useTheme() {
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  });
 
   const setThemeAndStore = (newTheme: Theme) => {
     setTheme(newTheme);

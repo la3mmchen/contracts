@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Contract } from '@/types/contract';
 
 interface FamilyMemberInputProps {
@@ -8,12 +7,14 @@ interface FamilyMemberInputProps {
   onChange: (value: string) => void;
   existingContracts: Contract[];
   placeholder?: string;
+  id?: string;
 }
 
 export const FamilyMemberInput: React.FC<FamilyMemberInputProps> = ({
   value,
   onChange,
   existingContracts,
+  id,
   placeholder = "e.g., Alex, Sarah, Mike, Emma, Dad"
 }) => {
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -95,6 +96,7 @@ export const FamilyMemberInput: React.FC<FamilyMemberInputProps> = ({
     <div className="relative">
       <Input
         ref={inputRef}
+        id={id}
         value={value}
         onChange={handleInputChange}
         onFocus={handleInputFocus}
@@ -108,13 +110,13 @@ export const FamilyMemberInput: React.FC<FamilyMemberInputProps> = ({
       {showSuggestions && filteredSuggestions.length > 0 && (
         <div
           ref={suggestionsRef}
-          className="absolute z-50 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg max-h-48 overflow-y-auto"
+          className="absolute z-50 w-full mt-1 bg-popover text-popover-foreground border border-border rounded-md shadow-lg max-h-48 overflow-y-auto"
         >
           {filteredSuggestions.map((suggestion, index) => (
             <button
               key={index}
               type="button"
-              className="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-700 focus:bg-gray-100 dark:focus:bg-gray-700 focus:outline-none"
+              className="w-full px-3 py-2 text-left text-sm hover:bg-accent focus:bg-accent focus:outline-none"
               onClick={() => handleSuggestionClick(suggestion)}
             >
               {suggestion}
@@ -127,9 +129,9 @@ export const FamilyMemberInput: React.FC<FamilyMemberInputProps> = ({
       {showSuggestions && filteredSuggestions.length === 0 && value.trim() && (
         <div
           ref={suggestionsRef}
-          className="absolute z-50 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg px-3 py-2"
+          className="absolute z-50 w-full mt-1 bg-popover text-popover-foreground border border-border rounded-md shadow-lg px-3 py-2"
         >
-          <span className="text-sm text-gray-500 dark:text-gray-400">
+          <span className="text-sm text-muted-foreground">
             No existing family members match "{value}"
           </span>
         </div>

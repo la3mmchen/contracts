@@ -1,306 +1,243 @@
-// client/src/components/PaperlessDocuments.tsx
-
-import React from 'react';
-import { usePaperlessDocuments, usePaperlessDiscovery } from '@/hooks/usePaperlessDocuments';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { useState, type ReactNode } from 'react';
+import { AlertCircle, CloudOff, Copy, ExternalLink, FileText, FileX, Link2, Loader2, RefreshCw, Search, X } from 'lucide-react';
+import type { Contract, DocumentLink, DocumentRole } from '@/types/contract';
+import type { PaperlessDocument } from '@/services/paperlessApi';
+import type { LinkedDocument } from '@/services/reviewService';
+import { usePaperlessDiscovery, usePaperlessDocuments } from '@/hooks/usePaperlessDocuments';
+import { useDocumentLinks } from '@/hooks/useReview';
+import { toast } from '@/hooks/use-toast';
+import { formatDate } from '@/lib/dates';
+import { guessRole } from '@/lib/documentRoles';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { useToast } from '@/hooks/use-toast';
-import {
-  FileText,
-  ExternalLink,
-  Loader2,
-  AlertCircle,
-  FolderOpen,
-  RefreshCw,
-  Copy,
-  Search,
-} from 'lucide-react';
+import { Panel } from '@/components/Panel';
+import { RoleSelect } from '@/components/RoleSelect';
 
-interface PaperlessDocumentsProps {
-  contractId: string;
-  contractName?: string; // Used for discovery full-text search
-  company?: string; // Used for discovery full-text search
-  paperlessTag?: string; // Custom tag, falls back to c:<short-uuid> if not set
-  paperlessCorrespondent?: string; // Also match documents by this Paperless correspondent
+const SOURCE_LABELS: Record<DocumentLink['source'], string> = {
+  manual: 'Linked by hand',
+  rule: 'Linked by rule',
+  ai: 'Linked by AI',
+};
+
+const Row = ({ icon, title, meta, children }: { icon: ReactNode; title: ReactNode; meta: string; children?: ReactNode }) => (
+  <li className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:gap-3">
+    <div className="flex min-w-0 flex-1 items-start gap-2.5">
+      <span className="mt-0.5 text-muted-foreground [&_svg]:h-4 [&_svg]:w-4">{icon}</span>
+      <div className="min-w-0">
+        <div className="break-words text-sm font-medium">{title}</div>
+        <div className="text-xs text-muted-foreground">{meta}</div>
+      </div>
+    </div>
+    {children && <div className="flex items-center gap-1 max-sm:pl-6">{children}</div>}
+  </li>
+);
+
+const DocumentTitle = ({ document }: { document: PaperlessDocument }) => (
+  <a href={document.paperlessUrl} target="_blank" rel="noopener noreferrer" className="hover:text-primary hover:underline">
+    {document.title}
+    <ExternalLink className="ml-1.5 inline h-3 w-3 text-muted-foreground" aria-label="Opens in Paperless" />
+  </a>
+);
+
+const describe = (document: PaperlessDocument) =>
+  [formatDate(document.created), document.correspondent, document.documentType].filter(Boolean).join(' · ');
+
+const Group = ({ title, children }: { title: string; children: ReactNode }) => (
+  <div>
+    <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
+    <ul className="divide-y">{children}</ul>
+  </div>
+);
+
+interface LinkedRowProps {
+  link: LinkedDocument;
+  busy: boolean;
+  onRole: (role: DocumentRole) => void;
+  onUnlink: () => void;
 }
 
-export const PaperlessDocuments: React.FC<PaperlessDocumentsProps> = ({ contractId, contractName, company, paperlessTag: customTag, paperlessCorrespondent: correspondent }) => {
-  const { toast } = useToast();
-  const {
-    documents,
-    documentsLoading,
-    documentsError,
-    tagName,
-    correspondentName,
-    refetch,
-    isConfigured,
-    isAvailable,
-    statusLoading,
-  } = usePaperlessDocuments(contractId, customTag, correspondent);
-
-  const {
-    discover,
-    suggestions,
-    isLoading: discoveryLoading,
-    error: discoveryError,
-    hasRun: discoveryHasRun,
-  } = usePaperlessDiscovery();
-
-  const runDiscovery = () => {
-    discover({
-      contractId,
-      name: contractName,
-      company,
-      customTag,
-      correspondent,
-    });
-  };
-
-  const paperlessTag = tagName || customTag?.trim() || `c:${contractId.substring(0, 8)}`;
-  const paperlessCorrespondent = correspondentName ?? correspondent?.trim() ?? null;
-
-  const copyTagToClipboard = () => {
-    navigator.clipboard.writeText(paperlessTag);
-    toast({
-      title: "Tag copied!",
-      description: `"${paperlessTag}" copied to clipboard`,
-    });
-  };
-
-  // Don't render if Paperless is not configured
-  if (!statusLoading && !isConfigured) {
-    return null;
-  }
-
-  // Loading state for status check
-  if (statusLoading) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <FileText className="h-5 w-5" />
-            Documents
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-center py-4">
-            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  // Header description showing the copyable tag (and correspondent, if set).
-  // Shared between the available and unavailable states so the tag can always
-  // be copied even when the Paperless service is unreachable.
-  const searchCriteria = (
-    <CardDescription className="flex flex-wrap items-center gap-2 mt-1">
-      <span className="text-xs">Paperless tag:</span>
-      <code
-        className="text-xs bg-muted px-2 py-0.5 rounded font-mono cursor-pointer hover:bg-muted/80 transition-colors flex items-center gap-1"
-        onClick={copyTagToClipboard}
-        title="Click to copy"
-      >
-        {paperlessTag}
-        <Copy className="h-3 w-3" />
-      </code>
-      {paperlessCorrespondent && (
-        <>
-          <span className="text-xs">correspondent:</span>
-          <code className="text-xs bg-muted px-2 py-0.5 rounded font-mono">
-            {paperlessCorrespondent}
-          </code>
-        </>
-      )}
-    </CardDescription>
+const LinkedRow = ({ link, busy, onRole, onUnlink }: LinkedRowProps) => {
+  const { document, state } = link;
+  const name = document?.title ?? `Document ${link.documentId}`;
+  const source = `${SOURCE_LABELS[link.source]}, ${formatDate(link.linkedAt)}`;
+  const removeButton = (
+    <Button variant="ghost" size="icon" disabled={busy} onClick={onUnlink} aria-label={`Remove link to ${name}`} title="Remove link">
+      <X />
+    </Button>
   );
 
-  // Paperless unavailable
-  if (!isAvailable) {
+  if (state === 'missing') {
     return (
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-lg flex items-center gap-2">
-            <FileText className="h-5 w-5" />
-            Documents
-          </CardTitle>
-          {searchCriteria}
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-col items-center gap-2 py-4 text-center">
-            <AlertCircle className="h-8 w-8 text-amber-500" />
-            <p className="text-sm text-muted-foreground">
-              Document service unavailable
-            </p>
-            <Button variant="outline" size="sm" onClick={() => refetch()}>
-              <RefreshCw className="h-4 w-4 mr-2" />
-              Retry
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      <Row icon={<FileX className="text-warning" />} title={name} meta="Deleted in Paperless, or not visible to this app.">
+        <Button variant="outline" size="sm" disabled={busy} onClick={onUnlink}>
+          Remove link
+        </Button>
+      </Row>
     );
   }
+  if (state === 'unknown' || !document) {
+    return (
+      <Row icon={<CloudOff />} title={name} meta={`Paperless can't be reached right now. ${source}`}>
+        <RoleSelect value={link.role} onChange={onRole} label={`Role of ${name}`} disabled={busy} />
+        {removeButton}
+      </Row>
+    );
+  }
+  return (
+    <Row icon={<FileText />} title={<DocumentTitle document={document} />} meta={`${describe(document)} · ${source}`}>
+      <RoleSelect value={link.role} onChange={onRole} label={`Role of ${name}`} disabled={busy} />
+      {removeButton}
+    </Row>
+  );
+};
+
+interface FoundRowProps {
+  document: PaperlessDocument;
+  canLink: boolean;
+  busy: boolean;
+  onLink: (role: DocumentRole) => void;
+}
+
+const FoundRow = ({ document, canLink, busy, onLink }: FoundRowProps) => {
+  const [role, setRole] = useState<DocumentRole>(() => guessRole(document.documentType));
+  return (
+    <Row icon={<FileText />} title={<DocumentTitle document={document} />} meta={describe(document)}>
+      {canLink && (
+        <>
+          <RoleSelect value={role} onChange={setRole} label={`Role of ${document.title}`} disabled={busy} />
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => onLink(role)}>
+            <Link2 />
+            Link
+          </Button>
+        </>
+      )}
+    </Row>
+  );
+};
+
+const Problem = ({ text, onRetry }: { text: string; onRetry: () => void }) => (
+  <div className="flex flex-wrap items-center gap-2 text-sm">
+    <AlertCircle className="h-4 w-4 text-warning" />
+    <span className="flex-1">{text}</span>
+    <Button variant="outline" size="sm" onClick={onRetry}>
+      <RefreshCw />
+      Retry
+    </Button>
+  </div>
+);
+
+export const PaperlessDocuments = ({ contract }: { contract: Contract }) => {
+  const { id, name, company, paperlessTag: customTag, paperlessCorrespondent: correspondent } = contract;
+  const paperless = usePaperlessDocuments(id, customTag, correspondent);
+  const stored = useDocumentLinks(id);
+  const discovery = usePaperlessDiscovery();
+
+  if (!paperless.statusLoading && !paperless.isConfigured && stored.links.length === 0) return null;
+
+  const tag = paperless.tagName || customTag?.trim() || `c:${id.substring(0, 8)}`;
+  const shownCorrespondent = paperless.correspondentName ?? correspondent?.trim();
+  const linkedIds = new Set(stored.links.map((l) => l.documentId));
+  const byTag = paperless.documents.filter((d) => !linkedIds.has(d.id));
+  const knownIds = new Set([...linkedIds, ...byTag.map((d) => d.id)]);
+  const discovered = discovery.suggestions.filter((d) => !knownIds.has(d.id));
+  const loading = paperless.statusLoading || paperless.documentsLoading || stored.isLoading;
+  const busy = stored.link.isPending || stored.setRole.isPending || stored.unlink.isPending;
+  const link = (document: PaperlessDocument) => (role: DocumentRole) => stored.link.mutate({ document, role });
+
+  const copyTag = async () => {
+    try {
+      await navigator.clipboard.writeText(tag);
+      toast({ title: 'Tag copied', description: tag });
+    } catch {
+      toast({ title: 'Tag not copied', description: `Copy it by hand: ${tag}`, variant: 'destructive' });
+    }
+  };
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-lg flex items-center gap-2">
-          <FileText className="h-5 w-5" />
-          Documents
-          {documents.length > 0 && (
-            <Badge variant="secondary" className="ml-auto">
-              {documents.length}
-            </Badge>
-          )}
-        </CardTitle>
-        {searchCriteria}
-      </CardHeader>
-      <CardContent>
-        {/* Loading state */}
-        {documentsLoading && (
-          <div className="flex items-center justify-center py-4">
-            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-          </div>
-        )}
+    <Panel
+      title="Documents"
+      action={
+        paperless.isAvailable && (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={discovery.isLoading}
+            onClick={() => discovery.discover({ contractId: id, name, company, customTag, correspondent })}
+          >
+            {discovery.isLoading ? <Loader2 className="animate-spin" /> : <Search />}
+            Find related
+          </Button>
+        )
+      }
+    >
+      <div className="space-y-4">
+        {loading && <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" aria-label="Loading documents" />}
 
-        {/* Error state */}
-        {documentsError && !documentsLoading && (
-          <div className="flex flex-col items-center gap-2 py-4 text-center">
-            <AlertCircle className="h-8 w-8 text-destructive" />
-            <p className="text-sm text-muted-foreground">
-              Failed to load documents
-            </p>
-            <Button variant="outline" size="sm" onClick={() => refetch()}>
-              <RefreshCw className="h-4 w-4 mr-2" />
-              Retry
-            </Button>
-          </div>
+        {!loading && paperless.isConfigured && !paperless.isAvailable && (
+          <Problem text="Paperless can't be reached." onRetry={() => void paperless.refetchStatus()} />
         )}
+        {!loading && paperless.documentsError && <Problem text="Tagged documents could not be loaded." onRetry={() => void paperless.refetch()} />}
+        {!loading && stored.error && <Problem text="Linked documents could not be loaded." onRetry={() => void stored.refetch()} />}
 
-        {/* Empty state */}
-        {!documentsLoading && !documentsError && documents.length === 0 && (
-          <div className="flex flex-col items-center gap-2 py-4 text-center">
-            <FolderOpen className="h-8 w-8 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">
-              No documents linked
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Add the tag above to documents in Paperless to link them here
-            </p>
-          </div>
-        )}
-
-        {/* Documents list */}
-        {!documentsLoading && !documentsError && documents.length > 0 && (
-          <div className="space-y-2">
-            {documents.map((doc) => (
-              <a
-                key={doc.id}
-                href={doc.paperlessUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between gap-2 p-2 rounded-lg border bg-card hover:bg-accent/50 transition-colors group"
-              >
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium text-sm truncate" title={doc.title}>
-                    {doc.title}
-                  </p>
-                  <div className="flex flex-wrap gap-x-3 gap-y-1 mt-0.5 text-xs text-muted-foreground">
-                    <span>{new Date(doc.created).toLocaleDateString()}</span>
-                    {doc.correspondent && <span>{doc.correspondent}</span>}
-                    {doc.documentType && (
-                      <Badge variant="outline" className="text-xs py-0">
-                        {doc.documentType}
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-                <ExternalLink className="h-4 w-4 text-muted-foreground group-hover:text-foreground flex-shrink-0" />
-              </a>
+        {stored.links.length > 0 && (
+          <Group title="Linked">
+            {stored.links.map((l) => (
+              <LinkedRow
+                key={l.documentId}
+                link={l}
+                busy={busy}
+                onRole={(role) => stored.setRole.mutate({ documentId: l.documentId, role })}
+                onUnlink={() => stored.unlink.mutate(l.documentId)}
+              />
             ))}
-          </div>
+          </Group>
         )}
 
-        {/* Discovery: find likely-related documents via full-text search */}
-        {!documentsLoading && !documentsError && (
-          <div className="mt-4 border-t pt-3">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground">
-                Search Paperless for other documents that may relate to this contract.
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={runDiscovery}
-                disabled={discoveryLoading}
-              >
-                {discoveryLoading ? (
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                ) : (
-                  <Search className="h-4 w-4 mr-2" />
-                )}
-                Find related documents
-              </Button>
-            </div>
-
-            {/* Discovery error */}
-            {discoveryError && !discoveryLoading && (
-              <div className="flex items-center gap-2 mt-3 text-sm text-destructive">
-                <AlertCircle className="h-4 w-4 flex-shrink-0" />
-                <span>Discovery failed: {discoveryError.message}</span>
-              </div>
-            )}
-
-            {/* Discovery empty */}
-            {discoveryHasRun && !discoveryLoading && !discoveryError && suggestions.length === 0 && (
-              <p className="text-sm text-muted-foreground mt-3 text-center py-2">
-                No additional related documents found.
-              </p>
-            )}
-
-            {/* Discovery suggestions */}
-            {!discoveryLoading && suggestions.length > 0 && (
-              <div className="mt-3 space-y-2">
-                <p className="text-xs font-medium text-muted-foreground">
-                  Suggested documents ({suggestions.length})
-                </p>
-                {suggestions.map((doc) => (
-                  <a
-                    key={doc.id}
-                    href={doc.paperlessUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between gap-2 p-2 rounded-lg border border-dashed bg-card hover:bg-accent/50 transition-colors group"
-                  >
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm truncate" title={doc.title}>
-                        {doc.title}
-                      </p>
-                      <div className="flex flex-wrap gap-x-3 gap-y-1 mt-0.5 text-xs text-muted-foreground">
-                        <span>{new Date(doc.created).toLocaleDateString()}</span>
-                        {doc.correspondent && <span>{doc.correspondent}</span>}
-                        {doc.documentType && (
-                          <Badge variant="outline" className="text-xs py-0">
-                            {doc.documentType}
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                    <ExternalLink className="h-4 w-4 text-muted-foreground group-hover:text-foreground flex-shrink-0" />
-                  </a>
-                ))}
-                <p className="text-xs text-muted-foreground">
-                  Not linked yet — add the tag <code className="font-mono">{paperlessTag}</code> to a
-                  document in Paperless to link it here.
-                </p>
-              </div>
-            )}
-          </div>
+        {byTag.length > 0 && (
+          <Group title={shownCorrespondent ? 'Found by tag or correspondent' : 'Found by tag'}>
+            {byTag.map((d) => (
+              <FoundRow key={d.id} document={d} canLink={stored.available} busy={busy} onLink={link(d)} />
+            ))}
+          </Group>
         )}
-      </CardContent>
-    </Card>
+
+        {!loading && paperless.isAvailable && !paperless.documentsError && stored.links.length + byTag.length === 0 && (
+          <p className="text-sm text-muted-foreground">No documents yet. Search Paperless, or add the tag below to a document there.</p>
+        )}
+
+        {discovery.error && (
+          <p role="alert" className="text-sm text-destructive">
+            Search failed: {discovery.error.message}
+          </p>
+        )}
+        {discovered.length > 0 && (
+          <Group title="May be related">
+            {discovered.map((d) => (
+              <FoundRow key={d.id} document={d} canLink={stored.available} busy={busy} onLink={link(d)} />
+            ))}
+          </Group>
+        )}
+        {discovery.hasRun && !discovery.isLoading && !discovery.error && discovered.length === 0 && (
+          <p className="text-sm text-muted-foreground">No other related documents found.</p>
+        )}
+
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
+          Paperless tag
+          <button
+            type="button"
+            onClick={() => void copyTag()}
+            title="Copy tag"
+            className="inline-flex items-center gap-1.5 rounded bg-muted px-2 py-1 font-mono text-foreground hover:bg-accent"
+          >
+            {tag}
+            <Copy className="h-3 w-3" />
+          </button>
+          {shownCorrespondent && (
+            <>
+              Correspondent <span className="text-foreground">{shownCorrespondent}</span>
+            </>
+          )}
+        </p>
+      </div>
+    </Panel>
   );
 };

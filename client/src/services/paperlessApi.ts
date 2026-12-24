@@ -3,6 +3,7 @@
 import { loadConfig } from './config';
 import { smartApi } from './smartApi';
 import { notifyUnauthorized } from './authEvents';
+import { demoDiscovery } from './demoDocuments';
 
 let API_BASE = 'http://localhost:3001/api';
 let configLoaded = false;
@@ -187,12 +188,11 @@ export const paperlessApi = {
     customTag?: string,
     correspondent?: string
   ): Promise<PaperlessDiscoveryResponse> {
-    // In demo mode, pretend there's nothing new to discover (the demo docs are
-    // already surfaced by getDocuments).
     const isDemoMode = await smartApi.isDemoMode();
     if (isDemoMode) {
       const terms = `${company || ''} ${name || ''}`.trim().toLowerCase().split(/\s+/).filter(Boolean);
-      return { suggestions: [], count: 0, query: terms.join(' '), excludedCount: 0 };
+      const suggestions = (demoDiscovery[contractId] ?? []).map((doc, i) => ({ ...doc, score: 10 - i }));
+      return { suggestions, count: suggestions.length, query: terms.join(' '), excludedCount: 0 };
     }
 
     await ensureConfigLoaded();

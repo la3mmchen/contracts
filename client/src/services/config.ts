@@ -34,6 +34,9 @@ export const loadConfig = async (): Promise<AppConfig> => {
       throw new Error(`Invalid JSON in config: ${parseError instanceof Error ? parseError.message : 'Unknown parse error'}`);
     }
     
+    // "./api" means next to the app, not next to the page that is open.
+    config.API_URL = config.API_URL.replace(/^\.\//, `${basePath}/`);
+
     // Adjust API_URL based on current location for GitHub Pages
     if (window.location.pathname.includes('/contracts/')) {
       config.API_URL = '/contracts/api';

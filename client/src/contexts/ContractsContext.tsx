@@ -1,21 +1,33 @@
-import { useState, useEffect } from 'react';
-import { Contract, ContractStats } from '@/types/contract';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Contract } from '@/types/contract';
 import { smartApi } from '@/services/smartApi';
 import { toast } from '@/hooks/use-toast';
 import { migrateContract, needsMigration } from '@/lib/contractMigration';
 
-export const useContractStorage = () => {
+type ContractInput = Omit<Contract, 'id' | 'createdAt' | 'updatedAt'>;
+
+interface ContractsContextValue {
+  contracts: Contract[];
+  loading: boolean;
+  refresh: () => Promise<void>;
+  addContract: (contract: ContractInput) => Promise<{ contract: Contract; created: boolean }>;
+  updateContract: (id: string, updates: Partial<Contract>) => Promise<void>;
+  deleteContract: (id: string) => Promise<void>;
+  exportContracts: () => void;
+  importContracts: (file: File) => void;
+}
+
+const ContractsContext = createContext<ContractsContextValue | null>(null);
+
+export const ContractsProvider = ({ children }: { children: ReactNode }) => {
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [loading, setLoading] = useState(true);
+  // Counts local writes, so a slow reload cannot overwrite a newer change.
+  const writes = useRef(0);
 
-  // Load contracts from API on component mount
-  useEffect(() => {
-    loadContracts();
-  }, []);
-
-  const loadContracts = async () => {
+  const loadContracts = useCallback(async () => {
+    const writesAtStart = writes.current;
     try {
-      setLoading(true);
       const data = await smartApi.getContracts();
       
       // Migrate legacy contracts if needed and save them back to the API
@@ -42,7 +54,7 @@ export const useContractStorage = () => {
             // Create a clean update data object without legacy fields
             const cleanUpdateData = { ...updateData };
             // Explicitly mark legacy fields for removal by setting them to null
-            (cleanUpdateData as any).paymentInfo = null;
+            (cleanUpdateData as Record<string, unknown>).paymentInfo = null;
             
             await smartApi.updateContract(id, cleanUpdateData);
           } catch (updateError) {
@@ -51,7 +63,7 @@ export const useContractStorage = () => {
         }
       }
       
-      setContracts(migratedContracts);
+      if (writes.current === writesAtStart) setContracts(migratedContracts);
     } catch (error) {
       console.error('Error loading contracts:', error);
       toast({
@@ -62,11 +74,16 @@ export const useContractStorage = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const addContract = async (contract: Omit<Contract, 'id' | 'createdAt' | 'updatedAt'>) => {
+  useEffect(() => {
+    void loadContracts();
+  }, [loadContracts]);
+
+  const addContract = async (contract: ContractInput) => {
     try {
       const result = await smartApi.createContract(contract);
+      writes.current++;
       
       if (result.created) {
         // New contract was created
@@ -99,6 +116,7 @@ export const useContractStorage = () => {
   const updateContract = async (id: string, updates: Partial<Contract>) => {
       try {
         const updatedContract = await smartApi.updateContract(id, updates);
+      writes.current++;
 
         setContracts(prev => prev.map(contract =>
           contract.id === id ? updatedContract : contract
@@ -123,6 +141,7 @@ export const useContractStorage = () => {
     try {
       const contractToDelete = contracts.find(c => c.id === id);
       await smartApi.deleteContract(id);
+      writes.current++;
       setContracts(prev => prev.filter(contract => contract.id !== id));
       
       toast({
@@ -176,7 +195,7 @@ export const useContractStorage = () => {
         }
         
         // Migrate imported contracts if needed
-        const migratedContracts = importedContracts.map((contract: any) => {
+        const migratedContracts = importedContracts.map((contract: Contract) => {
           if (needsMigration(contract)) {
             const result = migrateContract(contract);
             if (result.wasMigrated) {
@@ -212,74 +231,26 @@ export const useContractStorage = () => {
     reader.readAsText(file);
   };
 
-  const getContractStats = (): ContractStats => {
-    const stats = contracts.reduce((acc, contract) => {
-      // Count by status
-      acc.statusBreakdown[contract.status] = (acc.statusBreakdown[contract.status] || 0) + 1;
-      
-      // Count by category
-      acc.categoryBreakdown[contract.category] = (acc.categoryBreakdown[contract.category] || 0) + 1;
-      
-      // Total contracts
-      acc.totalContracts++;
-      
-      // Active contracts
-      if (contract.status === 'active') {
-        acc.activeContracts++;
-      }
-      
-      // Expired contracts
-      if (contract.status === 'expired') {
-        acc.expiredContracts++;
-      }
-      
-      // Total value
-      const amount = contract.amount ?? 0;
-      acc.totalValue += amount;
-      
-      // Monthly expenses (only for active contracts)
-      if (contract.status === 'active') {
-        switch (contract.frequency) {
-          case 'monthly':
-            acc.monthlyExpenses += amount;
-            break;
-          case 'quarterly':
-            acc.monthlyExpenses += amount / 3;
-            break;
-          case 'yearly':
-            acc.monthlyExpenses += amount / 12;
-            break;
-          case 'weekly':
-            acc.monthlyExpenses += amount * 4.33;
-            break;
-          case 'bi-weekly':
-            acc.monthlyExpenses += amount * 2.17;
-            break;
-        }
-      }
-      
-      return acc;
-    }, {
-      totalContracts: 0,
-      activeContracts: 0,
-      totalValue: 0,
-      monthlyExpenses: 0,
-      expiredContracts: 0,
-      categoryBreakdown: {} as Record<string, number>,
-      statusBreakdown: {} as Record<string, number>,
-    });
+  return (
+    <ContractsContext.Provider
+      value={{
+        contracts,
+        loading,
+        refresh: loadContracts,
+        addContract,
+        updateContract,
+        deleteContract,
+        exportContracts,
+        importContracts,
+      }}
+    >
+      {children}
+    </ContractsContext.Provider>
+  );
+};
 
-    return stats;
-  };
-
-  return {
-    contracts,
-    loading,
-    addContract,
-    updateContract,
-    deleteContract,
-    exportContracts,
-    importContracts,
-    getContractStats,
-  };
+export const useContracts = (): ContractsContextValue => {
+  const context = useContext(ContractsContext);
+  if (!context) throw new Error('useContracts must be used within ContractsProvider');
+  return context;
 };

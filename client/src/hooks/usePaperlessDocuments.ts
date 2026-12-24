@@ -37,6 +37,7 @@ export const usePaperlessDocuments = (contractId: string | undefined, customTag?
     tagName: documentsQuery.data?.tagName,
     correspondentName: documentsQuery.data?.correspondentName,
     refetch: documentsQuery.refetch,
+    refetchStatus: statusQuery.refetch,
     isConfigured: statusQuery.data?.configured ?? false,
     isAvailable: statusQuery.data?.available ?? false,
   };
