@@ -61,6 +61,15 @@ export const apiRequest = async (path: string, init?: RequestInit): Promise<Resp
   return response;
 };
 
+export const postJson = async <T>(path: string, body: unknown = {}): Promise<T> => {
+  const response = await apiRequest(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return response.json();
+};
+
 export const api = {
   async checkApiHealth(): Promise<{ status: 'ok' | 'error'; message?: string; details?: unknown }> {
     await ensureConfigLoaded();

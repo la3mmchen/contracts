@@ -11,6 +11,11 @@ export const formatDate = (value?: string | null, fallback = '–'): string => {
   return date ? format(date, 'd MMM yyyy') : fallback;
 };
 
+export const formatDateTime = (value?: string | null, fallback = '–'): string => {
+  const date = parse(value);
+  return date ? format(date, 'd MMM yyyy, HH:mm') : fallback;
+};
+
 /** Whole days from today until the date; negative when it has passed. */
 export const daysUntil = (value?: string | null): number | null => {
   const date = parse(value);

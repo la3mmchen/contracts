@@ -1,23 +1,67 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, ExternalLink, FilePlus2, Loader2, X } from 'lucide-react';
+import { ArrowRight, Check, ExternalLink, FilePlus2, History, Loader2, X } from 'lucide-react';
 import type { Contract, DocumentRole } from '@/types/contract';
 import type { AcceptOptions, Suggestion } from '@/services/reviewService';
 import { getFieldChanges } from '@/lib/fieldChanges';
 import { formatDate } from '@/lib/dates';
+import { guessRole } from '@/lib/documentRoles';
 import { shouldIgnoreShortcut } from '@/lib/keyboard';
+import { documentTitle, explainCheck } from '@/lib/matching';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { RoleSelect } from '@/components/RoleSelect';
-import { Confidence } from './Confidence';
+import { StatusChip } from '@/components/Chip';
+import { cn } from '@/lib/utils';
+import { ContractSelect } from './ContractSelect';
+import { Evidence } from './Evidence';
 
 const HEADINGS: Record<Suggestion['kind'], string> = {
   link: 'Belongs to a contract',
   'new-contract': 'New contract',
   unrelated: 'Not a contract document',
 };
+
+/** Which of two candidates is which, where the matcher knows it. */
+const candidateNote = (suggestion: Suggestion, contractId: string): string | null => {
+  if (suggestion.check !== 'number-and-ai-disagree') return null;
+  return contractId === suggestion.contractId ? 'The number points here' : 'Picked by the AI';
+};
+
+interface CandidateProps {
+  contract: Contract;
+  name: string;
+  note: string | null;
+  linked: boolean;
+  checked: boolean;
+  disabled: boolean;
+  onSelect: () => void;
+}
+
+const Candidate = ({ contract, name, note, linked, checked, disabled, onSelect }: CandidateProps) => (
+  <label
+    className={cn(
+      'flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm hover:bg-accent/60',
+      checked && 'border-primary bg-primary/10 hover:bg-primary/10',
+    )}
+  >
+    <input type="radio" name={name} className="mt-1 accent-primary" checked={checked} disabled={disabled} onChange={onSelect} />
+    <span className="min-w-0 space-y-1">
+      <span className="block break-words font-medium">{contract.name}</span>
+      <span className="block break-words text-xs text-muted-foreground">
+        {[contract.company, contract.reference, contract.familyMember, `${formatDate(contract.startDate)} to ${formatDate(contract.endDate, 'open')}`]
+          .filter(Boolean)
+          .join(' · ')}
+      </span>
+      <span className="flex flex-wrap items-center gap-2 text-xs">
+        <StatusChip status={contract.status} />
+        {note && <span className="text-muted-foreground">{note}</span>}
+        {linked && <span className="text-muted-foreground">Linked now</span>}
+      </span>
+    </span>
+  </label>
+);
 
 interface SuggestionCardProps {
   suggestion: Suggestion;
@@ -28,18 +72,26 @@ interface SuggestionCardProps {
   onAccept: (options: AcceptOptions) => void;
   onCreate: (role: DocumentRole) => void;
   onReject: () => void;
+  onHistory: () => void;
 }
 
-export const SuggestionCard = ({ suggestion, contracts, busy, shortcuts, onAccept, onCreate, onReject }: SuggestionCardProps) => {
+export const SuggestionCard = ({ suggestion, contracts, busy, shortcuts, onAccept, onCreate, onReject, onHistory }: SuggestionCardProps) => {
   const { document: doc, kind } = suggestion;
-  const [contractId, setContractId] = useState(suggestion.contractId ?? '');
-  const [role, setRole] = useState<DocumentRole>(suggestion.role ?? 'other');
+  const candidates = (kind === 'link' ? [suggestion.contractId, suggestion.alternativeContractId] : [])
+    .map((id) => contracts.find((c) => c.id === id))
+    .filter((c): c is Contract => !!c);
+  const mustChoose = candidates.length > 1;
+  // With two candidates nothing is selected, so that A or a quick tap can't accept the wrong one.
+  const [contractId, setContractId] = useState(mustChoose ? '' : (suggestion.contractId ?? ''));
+  const [role, setRole] = useState<DocumentRole>(suggestion.role ?? guessRole(doc?.documentType ?? null));
   const [skipped, setSkipped] = useState<string[]>([]);
 
   const contract = contracts.find((c) => c.id === contractId);
   const changes = getFieldChanges(suggestion.proposedFields, kind === 'link' ? contract : undefined);
   const fields = changes.map((c) => c.key).filter((key) => !skipped.includes(key));
-  const title = doc?.title ?? `Document ${suggestion.documentId}`;
+  const title = documentTitle(suggestion);
+  const warning = explainCheck(suggestion);
+  const linkedTo = contracts.filter((c) => c.documents?.some((link) => link.documentId === suggestion.documentId));
   // Without the document or the contract there is nothing to judge or to link.
   const canAccept = !busy && !!doc && (kind !== 'link' || !!contract);
 
@@ -68,9 +120,11 @@ export const SuggestionCard = ({ suggestion, contracts, busy, shortcuts, onAccep
       ? 'Create contract…'
       : kind === 'unrelated'
         ? 'Confirm'
-        : fields.length === 0
-          ? 'Accept link'
-          : `Accept link + ${fields.length} ${fields.length === 1 ? 'change' : 'changes'}`;
+        : mustChoose && !contract
+          ? 'Choose a contract'
+          : fields.length === 0
+            ? 'Accept link'
+            : `Accept link + ${fields.length} ${fields.length === 1 ? 'change' : 'changes'}`;
 
   return (
     <article className="rounded-lg border bg-card" aria-label={title}>
@@ -78,7 +132,7 @@ export const SuggestionCard = ({ suggestion, contracts, busy, shortcuts, onAccep
         <div>
           <div className="flex items-center justify-between gap-3 text-xs">
             <span className="font-medium text-primary">{HEADINGS[kind]}</span>
-            <Confidence value={suggestion.confidence} source={suggestion.source} />
+            <Evidence suggestion={suggestion} />
           </div>
           <h2 className="mt-1.5 break-words text-lg font-semibold leading-snug">
             {doc ? (
@@ -97,34 +151,69 @@ export const SuggestionCard = ({ suggestion, contracts, busy, shortcuts, onAccep
           </p>
         </div>
 
-        <p className="border-l-2 border-primary/40 pl-3 text-sm">{suggestion.reason}</p>
+        {warning && (
+          <div className="space-y-1 rounded-md border border-warning/25 bg-warning/10 px-3 py-2.5 text-sm">
+            <p>{warning}</p>
+            {suggestion.check === 'differs-from-link' && linkedTo.length > 0 && (
+              <p>
+                Linked now:{' '}
+                {linkedTo.map((c, i) => (
+                  <span key={c.id}>
+                    {i > 0 && ', '}
+                    <Link to={`/contract/${c.id}`} className="font-medium underline">
+                      {c.name}
+                    </Link>
+                  </span>
+                ))}
+              </p>
+            )}
+          </div>
+        )}
+
+        <div className="border-l-2 border-primary/40 pl-3 text-sm">
+          <p className="text-xs text-muted-foreground">Reason</p>
+          <p className="break-words">{suggestion.reason}</p>
+        </div>
+
+        {mustChoose && (
+          <fieldset className="space-y-2">
+            <legend className="mb-2 text-sm font-medium">Which contract is it?</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {candidates.map((c) => (
+                <Candidate
+                  key={c.id}
+                  contract={c}
+                  name={`candidate-${suggestion.id}`}
+                  note={candidateNote(suggestion, c.id)}
+                  linked={linkedTo.includes(c)}
+                  checked={contractId === c.id}
+                  disabled={busy}
+                  onSelect={() => setContractId(c.id)}
+                />
+              ))}
+            </div>
+          </fieldset>
+        )}
 
         {kind !== 'unrelated' && (
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
             {kind === 'link' && (
               <div className="min-w-0 space-y-1.5">
                 <div className="flex items-baseline justify-between">
-                  <Label htmlFor={`contract-${suggestion.id}`}>Contract</Label>
+                  <Label htmlFor={`contract-${suggestion.id}`}>{mustChoose ? 'Or another contract' : 'Contract'}</Label>
                   {contract && (
                     <Link to={`/contract/${contract.id}`} className="text-xs text-primary hover:underline">
                       Open
                     </Link>
                   )}
                 </div>
-                <Select value={contract ? contractId : ''} onValueChange={(next) => next && setContractId(next)} disabled={busy}>
-                  <SelectTrigger id={`contract-${suggestion.id}`} className="h-9 max-md:h-10">
-                    <SelectValue placeholder="Choose a contract" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[...contracts]
-                      .sort((a, b) => a.name.localeCompare(b.name))
-                      .map((c) => (
-                        <SelectItem key={c.id} value={c.id}>
-                          {c.name}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
+                <ContractSelect
+                  id={`contract-${suggestion.id}`}
+                  contracts={contracts}
+                  value={contractId}
+                  onChange={setContractId}
+                  disabled={busy}
+                />
               </div>
             )}
             <div className="space-y-1.5">
@@ -180,7 +269,10 @@ export const SuggestionCard = ({ suggestion, contracts, busy, shortcuts, onAccep
         )}
       </div>
 
-      <div className="flex gap-2 border-t p-3 sm:justify-end sm:px-5">
+      <div className="flex gap-2 border-t p-3 sm:px-5">
+        <Button variant="ghost" size="icon" className="sm:mr-auto" onClick={onHistory} aria-label={`History of ${title}`} title="History">
+          <History />
+        </Button>
         <Button variant="outline" className="max-sm:flex-1" disabled={busy} onClick={onReject}>
           <X />
           Reject
