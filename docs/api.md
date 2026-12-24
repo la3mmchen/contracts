@@ -18,6 +18,13 @@ When `APP_PASSWORD` is set on the API, all endpoints below (except `/api/health`
 - `PUT /api/contracts/:id` - Update contract
 - `DELETE /api/contracts/:id` - Delete contract
 
+### Linked Documents
+- `GET /api/contracts/:id/documents` - Stored Paperless document links with their current state
+- `PUT /api/contracts/:id/documents/:documentId` - Link a document or change its role
+- `DELETE /api/contracts/:id/documents/:documentId` - Remove a link
+
+See [document-links.md](document-links.md) for the format and the planned review inbox.
+
 ### Search & Filtering
 - `GET /api/contracts?search=query` - Search contracts
 - `GET /api/contracts?status=active` - Filter by status

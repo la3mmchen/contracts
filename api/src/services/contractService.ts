@@ -2,11 +2,13 @@ import fs from 'fs/promises';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import JSZip from 'jszip';
-import { Contract, CreateContractRequest, UpdateContractRequest } from '../types/contract';
+import { Contract, CreateContractRequest, DocumentLink, DocumentLinkSource, DocumentRole, UpdateContractRequest } from '../types/contract';
 
 class ContractService {
   private dataDir: string;
   private contractsDir: string;
+  // Tail of the pending writes per contract, see withLock().
+  private locks: Map<string, Promise<unknown>> = new Map();
 
   constructor() {
     // Get data directory from environment variable, default to ./data
@@ -20,6 +22,19 @@ class ContractService {
       await fs.access(this.contractsDir);
     } catch {
       await fs.mkdir(this.contractsDir, { recursive: true });
+    }
+  }
+
+  // Run read-modify-write operations on one contract after each other, so a
+  // background job and a user edit cannot overwrite each other's changes.
+  private async withLock<T>(id: string, fn: () => Promise<T>): Promise<T> {
+    const previous = this.locks.get(id) ?? Promise.resolve();
+    const run = previous.then(fn, fn);
+    this.locks.set(id, run);
+    try {
+      return await run;
+    } finally {
+      if (this.locks.get(id) === run) this.locks.delete(id);
     }
   }
 
@@ -56,7 +71,10 @@ class ContractService {
     
     const jsonData = JSON.stringify(this.stripLegacyFields(contract), null, 2);
     
-    await fs.writeFile(filePath, jsonData);
+    // Write to a temp file first: a crash mid-write must not truncate the contract.
+    const tempPath = `${filePath}.tmp`;
+    await fs.writeFile(tempPath, jsonData);
+    await fs.rename(tempPath, filePath);
   }
 
   private async deleteContractFile(id: string): Promise<void> {
@@ -167,6 +185,7 @@ class ContractService {
       paperlessTag: data.paperlessTag,
       paperlessCorrespondent: data.paperlessCorrespondent,
       connections: data.connections,
+      documents: data.documents,
       createdAt: now,
       updatedAt: now,
     };
@@ -176,6 +195,55 @@ class ContractService {
   }
 
   async updateContract(id: string, data: Partial<Contract>): Promise<Contract | null> {
+    return this.withLock(id, () => this.applyUpdate(id, data));
+  }
+
+  /**
+   * Link a Paperless document to a contract, or change the role of an existing
+   * link. Leaves `updatedAt` alone, so a bulk run does not reorder the list.
+   * Returns null if the contract does not exist.
+   */
+  async linkDocument(
+    id: string,
+    documentId: number,
+    role: DocumentRole,
+    source: DocumentLinkSource
+  ): Promise<{ link: DocumentLink; created: boolean } | null> {
+    return this.withLock(id, async () => {
+      const contract = await this.loadContractFromFile(id);
+      if (!contract) return null;
+
+      const documents = contract.documents ?? [];
+      const existing = documents.find((link) => link.documentId === documentId);
+      const link: DocumentLink = {
+        documentId,
+        role,
+        source,
+        linkedAt: existing?.linkedAt ?? new Date().toISOString(),
+      };
+      contract.documents = existing
+        ? documents.map((entry) => (entry === existing ? link : entry))
+        : [...documents, link];
+
+      await this.saveContractToFile(contract);
+      return { link, created: !existing };
+    });
+  }
+
+  /** Remove a document link. Returns false if the contract or link does not exist. */
+  async unlinkDocument(id: string, documentId: number): Promise<boolean> {
+    return this.withLock(id, async () => {
+      const contract = await this.loadContractFromFile(id);
+      const documents = contract?.documents ?? [];
+      if (!contract || !documents.some((link) => link.documentId === documentId)) return false;
+
+      contract.documents = documents.filter((link) => link.documentId !== documentId);
+      await this.saveContractToFile(contract);
+      return true;
+    });
+  }
+
+  private async applyUpdate(id: string, data: Partial<Contract>): Promise<Contract | null> {
     const existingContract = await this.loadContractFromFile(id);
     if (!existingContract) {
       return null;
@@ -220,6 +288,10 @@ class ContractService {
   }
 
   async deleteContract(id: string): Promise<boolean> {
+    return this.withLock(id, () => this.applyDelete(id));
+  }
+
+  private async applyDelete(id: string): Promise<boolean> {
     const existingContract = await this.loadContractFromFile(id);
     if (!existingContract) {
       return false;

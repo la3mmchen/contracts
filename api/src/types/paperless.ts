@@ -1,5 +1,7 @@
 // api/src/types/paperless.ts
 
+import { DocumentLink } from './contract';
+
 export interface PaperlessDocument {
   id: number;
   title: string;
@@ -53,6 +55,20 @@ export interface ContractDocumentsResponse {
   count: number;
   tagName: string;
   correspondentName?: string | null;
+}
+
+// Whether a linked document still exists in Paperless. 'unknown' means Paperless
+// could not be asked (not configured or unreachable).
+export type LinkedDocumentState = 'ok' | 'missing' | 'unknown';
+
+export interface LinkedDocument extends DocumentLink {
+  state: LinkedDocumentState;
+  document: ContractDocument | null;
+}
+
+export interface LinkedDocumentsResponse {
+  links: LinkedDocument[];
+  count: number;
 }
 
 // A discovered document is a normal ContractDocument plus a lightweight

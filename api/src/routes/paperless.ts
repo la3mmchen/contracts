@@ -1,6 +1,7 @@
 // api/src/routes/paperless.ts
 
 import { Router, Request, Response } from 'express';
+import { contractService } from '../services/contractService';
 import { paperlessService } from '../services/paperlessService';
 
 export const paperlessRoutes = Router();
@@ -75,12 +76,17 @@ paperlessRoutes.get('/discover/:contractId', async (req: Request<{ contractId: s
     const customTag = req.query.tag as string | undefined;
     const correspondent = req.query.correspondent as string | undefined;
 
+    const contract = await contractService.getContractById(contractId);
+    const storedDocumentIds = (contract?.documents ?? []).map((link) => link.documentId);
+
     const result = await paperlessService.discoverDocumentsForContract(
       contractId,
       name,
       company,
       customTag,
-      correspondent
+      correspondent,
+      undefined,
+      storedDocumentIds
     );
     res.json(result);
   } catch (error) {

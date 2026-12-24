@@ -3,6 +3,21 @@ export interface NotesHistoryEntry {
   notes: string;
 }
 
+export const DOCUMENT_ROLES = ['contract', 'invoice', 'price-change', 'cancellation', 'other'] as const;
+export type DocumentRole = (typeof DOCUMENT_ROLES)[number];
+
+export const DOCUMENT_LINK_SOURCES = ['manual', 'rule', 'ai'] as const;
+export type DocumentLinkSource = (typeof DOCUMENT_LINK_SOURCES)[number];
+
+// Stored link to a Paperless document. Contracts owns the link, Paperless owns
+// the document. A document may be linked to several contracts.
+export interface DocumentLink {
+  documentId: number;
+  role: DocumentRole;
+  source: DocumentLinkSource;
+  linkedAt: string;
+}
+
 export interface Contract {
   id: string;
   contractId: string;
@@ -38,6 +53,7 @@ export interface Contract {
   paperlessTag?: string; // Custom Paperless tag (falls back to c:<short-uuid> if not set)
   paperlessCorrespondent?: string; // Custom Paperless correspondent name (falls back to company)
   connections?: string[]; // Array of contractIds for connected contracts
+  documents?: DocumentLink[]; // Stored links to Paperless documents
   createdAt: string;
   updatedAt: string;
 }
@@ -78,6 +94,7 @@ export interface CreateContractRequest {
   paperlessTag?: string; // Custom Paperless tag (falls back to c:<short-uuid> if not set)
   paperlessCorrespondent?: string; // Custom Paperless correspondent name (falls back to company)
   connections?: string[]; // Array of contractIds for connected contracts
+  documents?: DocumentLink[]; // Only used when restoring a backup
 }
 
 export interface UpdateContractRequest extends Partial<CreateContractRequest> {

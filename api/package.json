@@ -9,6 +9,8 @@
   "scripts": {
     "dev": "nodemon src/index.ts",
     "build": "tsc",
+    "match:dry-run": "node --require ts-node/register src/matcher/dryRun.ts",
+    "test": "node --require ts-node/register --test test/*.test.ts",
     "start": "node dist/index.js"
   },
   "dependencies": {
