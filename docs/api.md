@@ -23,7 +23,8 @@ All endpoints below (except `/api/health` and `/api/auth/*`) require authenticat
 - `PUT /api/contracts/:id/documents/:documentId` - Link a document or change its role
 - `DELETE /api/contracts/:id/documents/:documentId` - Remove a link
 
-See [document-links.md](document-links.md) for the format and the planned review inbox.
+See [document-links.md](document-links.md) for the format and the review inbox, and
+[matcher.md](matcher.md) for matching documents to contracts.
 
 ### Search & Filtering
 - `GET /api/contracts?search=query` - Search contracts

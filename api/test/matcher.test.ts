@@ -7,7 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { pickSample } from '../src/matcher/evaluate';
+import { combine } from '../src/matcher/match';
 import { contractIdentifiers, matchByRules } from '../src/matcher/rules';
+import { MatchResult } from '../src/matcher/types';
 import { Contract } from '../src/types/contract';
 
 const contract = (id: string, extra: Partial<Contract> = {}) =>
@@ -38,14 +40,32 @@ test('rules need the exact number of exactly one contract', () => {
   assert.equal(matchByRules(doc('12345678 and 55555555'), contracts), null);
 });
 
+test('number and AI have to agree', () => {
+  const rule: MatchResult = { kind: 'link', contractId: 'a', role: 'other', source: 'rule', confidence: 1, reason: 'n' };
+  const ai: MatchResult = { kind: 'link', contractId: 'a', role: 'invoice', source: 'ai', confidence: 0.9, reason: 'x' };
+  const agreed = combine(rule, { ...ai, check: 'two-contracts-possible', alternativeContractId: 'b' });
+  assert.equal(agreed.source, 'rule');
+  assert.equal(agreed.role, 'invoice');
+  assert.equal(agreed.check, undefined);
+  const other = combine(rule, { ...ai, contractId: 'b' });
+  assert.equal(other.contractId, 'a');
+  assert.equal(other.alternativeContractId, 'b');
+  assert.equal(other.check, 'number-and-ai-disagree');
+  assert.equal(combine(rule, { ...ai, kind: 'unrelated', contractId: undefined }).check, 'number-and-ai-disagree');
+  assert.equal(combine(null, ai), ai);
+});
+
 test('the sample is repeatable and fills up to the limit', () => {
-  const items = Array.from({ length: 50 }, (_, i) => ({ i, expected: i < 5 ? ['a'] : [] }));
+  const items = Array.from({ length: 50 }, (_, id) => ({ id, expected: id < 5 ? ['a'] : [] }));
   const sample = pickSample(items, 20, 1);
   assert.equal(sample.length, 20);
   assert.equal(sample.filter((item) => item.expected.length > 0).length, 5);
   assert.deepEqual(sample, pickSample(items, 20, 1));
   assert.notDeepEqual(sample, pickSample(items, 20, 2));
   assert.equal(pickSample(items, 100, 1).length, 50);
+  const removed = sample[10].id;
+  const ids = new Set(pickSample(items.filter((item) => item.id !== removed), 20, 1).map((item) => item.id));
+  assert.equal(sample.filter((item) => ids.has(item.id)).length, 19);
 });
 
 test('dry run: only reads, hides the tags, writes a report', async () => {
@@ -70,9 +90,13 @@ test('dry run: only reads, hides the tags, writes a report', async () => {
       const prompt = JSON.parse(body);
       prompts.push(prompt);
       if (prompts.length === 1) return void res.writeHead(429, { 'retry-after': '1' }).end();
-      const bad = prompt.messages[1].content.includes('Bad answer');
-      const answer = { kind: 'link', contract: bad ? 'C99' : 'C2', role: 'invoice', confidence: 0.95, reason: 'ok' };
-      return void res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(answer) } }] }));
+      const text = prompt.messages[1].content;
+      const key = text.includes('Bad answer') ? 'C99' : text.includes('By number') ? 'C1' : 'C2';
+      const answer = { kind: 'link', contract: key, alternative: null, role: 'invoice', confidence: 0.95, reason: 'ok' };
+      return void res.end(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify(answer) } }],
+        usage: { prompt_tokens: 100_000, completion_tokens: 0 },
+      }));
     }
     methods.push(req.method!);
     const single = url.pathname.match(/^\/api\/documents\/(\d+)\/$/);
@@ -108,7 +132,9 @@ test('dry run: only reads, hides the tags, writes a report', async () => {
     assert.doesNotMatch(stdout, /By number|By AI/);
     assert.ok(methods.every((method) => method === 'GET'));
     const sent = JSON.stringify(prompts);
-    assert.doesNotMatch(sent, /By number|SECRET-NOTE|c:bbbbbbbb/i);
+    assert.doesNotMatch(sent, /SECRET-NOTE|c:bbbbbbbb/i);
+    assert.match(stdout, /number \+ AI\s+1 of 1/);
+    assert.match(stdout, /about \$0\.03/);
     const html = await fs.readFile(out, 'utf8');
     assert.match(html, /By AI \\u003c\/script>/);
     assert.equal((await fs.stat(out)).mode & 0o777, 0o600);

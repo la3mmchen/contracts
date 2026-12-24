@@ -32,9 +32,8 @@ npm run match:dry-run -- --env ~/.config/contracts-dry-run.env --limit 5
 
 ## How it works
 
-1. **Numbers:** if a contract, customer or policy number of exactly one contract
-   is in the text, that contract is the match. Nothing goes to Mistral.
-2. **Mistral** decides the rest.
+It uses the same steps as the real [matcher](matcher.md): numbers first, then
+Mistral, and a flag when they disagree or two contracts are possible.
 
 Up to half of the sample are documents that carry a contract's Paperless tag.
 The tag is the expected answer and is not shown to the matcher. If tags were set
@@ -43,9 +42,4 @@ automatically, check a few first: wrong tags make the result look worse.
 The terminal shows numbers only. The HTML report lists every document for
 checking by hand. It contains personal data, so delete it afterwards.
 
-## What is sent to Mistral
-
-- Per document: title, date, correspondent, document type, first 6,000 characters
-- For all contracts: name, company, category, reference, person, status
-
-Amounts, notes and contact details of contracts are not sent.
+See [matcher.md](matcher.md#what-is-sent-to-mistral) for what is sent to Mistral.

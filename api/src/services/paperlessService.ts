@@ -38,7 +38,7 @@ class PaperlessService {
     this.baseUrl = process.env.PAPERLESS_URL;
     // Public/external base URL used only for user-facing document links that
     // the browser opens. Falls back to the internal PAPERLESS_URL when unset.
-    this.publicUrl = process.env.PAPERLESS_PUBLIC_URL || process.env.PAPERLESS_URL;
+    this.publicUrl = (process.env.PAPERLESS_PUBLIC_URL || process.env.PAPERLESS_URL)?.replace(/\/+$/, '');
     this.apiToken = process.env.PAPERLESS_API_TOKEN;
   }
 
@@ -276,6 +276,13 @@ class PaperlessService {
     };
   }
 
+  documentUrls(id: number): { paperlessUrl: string; downloadUrl: string } {
+    return {
+      paperlessUrl: `${this.publicUrl}/documents/${id}/details`,
+      downloadUrl: `${this.baseUrl}/api/documents/${id}/download/`,
+    };
+  }
+
   /**
    * Enrich raw Paperless documents with human-readable correspondent and
    * document-type names (via the cached metadata lookups) and build the
@@ -303,8 +310,7 @@ class PaperlessService {
           created: doc.created,
           correspondent: correspondentName,
           documentType: documentTypeName,
-          paperlessUrl: `${this.publicUrl}/documents/${doc.id}/details`,
-          downloadUrl: `${this.baseUrl}/api/documents/${doc.id}/download/`,
+          ...this.documentUrls(doc.id),
         };
       })
     );

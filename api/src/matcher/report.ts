@@ -15,7 +15,7 @@ export function renderReport(items: EvaluatedDocument[], contracts: Contract[], 
         ? `${names.get(item.result!.contractId!)} as ${item.result!.role}`
         : item.result!.kind,
     reason: item.result?.reason ?? '',
-    source: item.result ? `${item.result.source} ${item.result.confidence.toFixed(2)}` : '',
+    source: item.result ? `${item.result.source === 'rule' ? 'number' : 'AI'}${item.result.check ? `, ${item.result.check}` : ''}` : '',
     expected: item.expected.map((id) => names.get(id)).join(', '),
     // Tagged documents are pre-marked; the mark can be changed.
     mark: item.error || item.expected.length === 0 ? '' : isCorrect(item) ? 'right' : 'wrong',

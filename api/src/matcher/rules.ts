@@ -1,22 +1,5 @@
 import { Contract, DocumentRole } from '../types/contract';
-
-export interface MatchDocument {
-  id: number;
-  title: string;
-  created: string;
-  correspondent: string | null;
-  documentType: string | null;
-  content: string;
-}
-
-export interface MatchResult {
-  kind: 'link' | 'new-contract' | 'unrelated';
-  contractId?: string; // internal id (UUID), set for kind 'link'
-  role?: DocumentRole;
-  source: 'rule' | 'ai';
-  confidence: number; // 0..1
-  reason: string;
-}
+import { MatchDocument, MatchResult } from './types';
 
 const IDENTIFIER_FIELD = /nummer|number|\bnr\b|\bno\b|police|policy|zähler/i;
 const IBAN = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
@@ -52,7 +35,7 @@ function containsIdentifier(text: string, identifier: string): boolean {
   return new RegExp(`(?<![\\p{L}\\p{N}])${pattern}(?![\\p{L}\\p{N}])`, 'iu').test(text);
 }
 
-export function guessRole(doc: MatchDocument): DocumentRole {
+export function guessRole(doc: Pick<MatchDocument, 'title' | 'documentType'>): DocumentRole {
   const label = `${doc.documentType ?? ''} ${doc.title}`.toLowerCase();
   if (/kündigung|cancellation/.test(label)) return 'cancellation';
   if (/beitragsanpassung|preisanpassung|preiserhöhung|beitragserhöhung|price change/.test(label)) return 'price-change';

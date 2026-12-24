@@ -72,39 +72,55 @@ Paperless not available (new links only).
 - `GET /api/paperless/documents/:id` still returns the live tag/correspondent
   matches. They are not stored links.
 
-## Review inbox (planned, not implemented)
+## Review inbox
+
+Suggestions come from the [matcher](matcher.md).
 
 ```ts
 interface Suggestion {
-  id: string;
+  id: string; // new for every result: an old id returns 404 after reprocessing
   documentId: number;
-  document: ContractDocument | null; // same shape as above
+  document: ContractDocument; // as seen when it was matched
   kind: 'link' | 'new-contract' | 'unrelated';
   contractId?: string; // internal id (UUID), for kind 'link'
   role?: DocumentRole;
-  source: 'rule' | 'ai';
-  confidence: number; // 0..1
+  source: 'rule' | 'ai'; // rule: number found and the AI agrees
+  confidence: number; // claimed by the model, not reliable; don't sort or filter by it
   reason: string;
-  proposedFields?: Partial<Contract>;
-  status: 'open' | 'accepted' | 'rejected';
+  check?: 'number-and-ai-disagree' | 'two-contracts-possible' | 'differs-from-link';
+  alternativeContractId?: string; // the other candidate, if there is one
+  proposedFields?: Partial<Contract>; // so far only for 'new-contract': name, company
+  status: 'open' | 'accepted' | 'rejected' | 'unrelated';
   createdAt: string;
 }
 ```
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /api/suggestions?status=open` | `{ "suggestions": [], "count": 0 }`, `count` feeds the menu counter |
+| `GET /api/suggestions?status=open` | `{ suggestions, count }`; `count` feeds the menu counter |
 | `POST /api/suggestions/:id/accept` | apply it; returns `{ suggestion, contract }` |
-| `POST /api/suggestions/:id/reject` | the same match is not suggested again, unless reopened |
-| `POST /api/suggestions/:id/reopen` | undo a reject, back to `open`; returns `{ suggestion }` |
+| `POST /api/suggestions/:id/reject` | returns `{ suggestion }`; this contract is not suggested again for the document |
+| `POST /api/suggestions/:id/reopen` | undo a reject; returns `{ suggestion }` |
+| `POST /api/suggestions/accept` | `{ ids }` (up to 500); returns `{ accepted: [id], skipped: [{ id, reason }] }` |
 
-Accept body, all optional: `contractId` and `role` correct the suggestion,
-`fields` lists the names from `proposedFields` to apply. Without `fields`, a
-`link` changes nothing but the link, and `new-contract` creates a draft from all
-proposed fields. `unrelated` only closes the suggestion.
+**Accept** body, all optional: `contractId` and `role` correct the suggestion,
+`fields` lists the names from `proposedFields` to apply.
 
-`new-contract` with a `contractId` never creates a contract: it links the
-document to that existing one. The UI uses this after saving its own form.
+- `link` changes nothing but the link, unless `fields` is given.
+- `new-contract` creates a draft from the proposed fields. With a `contractId`
+  it never creates a contract, only links the document to the existing one.
+- `unrelated` only closes the suggestion.
 
-Only `open` suggestions can be accepted or rejected, and only `rejected` ones
-can be reopened; anything else returns `409`. To undo an accept, remove the link.
+**Bulk accept** only takes unflagged links. Anything with `check`, and every
+`new-contract`, is skipped and has to be decided one by one.
+
+**`differs-from-link`**: the document is already linked, but the matcher now
+says something else. The existing link stays. Accepting adds the suggested link;
+remove the old one separately if it was wrong.
+
+Status codes: `400` invalid input, `404` unknown or replaced suggestion, `409`
+not `open` (or not `rejected` for reopen), or the contract no longer exists,
+`503` matcher data folder not usable. To undo an accept, remove the link.
+
+Documents matched as "unrelated" are not in the inbox. List them with
+`?status=unrelated`.

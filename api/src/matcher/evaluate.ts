@@ -1,5 +1,6 @@
+import { createHash } from 'crypto';
 import { Contract } from '../types/contract';
-import { MatchDocument, MatchResult } from './rules';
+import { MatchDocument, MatchResult } from './types';
 
 export interface EvaluatedDocument {
   doc: Pick<MatchDocument, 'id' | 'title' | 'created' | 'correspondent'>;
@@ -17,26 +18,20 @@ export const contractTag = (contract: Contract) =>
 export const isCorrect = (item: EvaluatedDocument) =>
   item.result?.kind === 'link' && item.expected.includes(item.result.contractId!);
 
-/** Seeded shuffle, so the same seed tests the same documents again. */
-export function shuffle<T>(items: T[], seed: number): T[] {
-  const result = [...items];
-  let state = seed >>> 0;
-  const random = () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [result[i], result[j]] = [result[j], result[i]];
-  }
-  return result;
+/**
+ * Random but repeatable order. It depends only on seed and id, so adding or
+ * deleting a document does not change the order of the others.
+ */
+export function shuffle<T extends { id: number }>(items: T[], seed: number): T[] {
+  const key = (item: T) => createHash('sha256').update(`${seed}:${item.id}`).digest('hex');
+  return items
+    .map((item) => ({ item, key: key(item) }))
+    .sort((a, b) => (a.key < b.key ? -1 : 1))
+    .map(({ item }) => item);
 }
 
 /** Up to half tagged documents (to measure), the rest untagged (to review). */
-export function pickSample<T extends { expected: string[] }>(items: T[], limit: number, seed: number): T[] {
+export function pickSample<T extends { id: number; expected: string[] }>(items: T[], limit: number, seed: number): T[] {
   const mixed = shuffle(items, seed);
   const tagged = mixed.filter((item) => item.expected.length > 0);
   const untagged = mixed.filter((item) => item.expected.length === 0);
@@ -61,21 +56,24 @@ export function summarize(items: EvaluatedDocument[]): string {
     `  Wrong contract:  ${share(links.filter((item) => !isCorrect(item)).length, tagged.length)}`,
     `  Not linked:      ${share(tagged.length - links.length, tagged.length)}`,
     '',
-    'Links on tagged documents that are right, by source and confidence:',
+    'Links on tagged documents that are right, by kind of evidence:',
   ];
   const groups: [string, (result: MatchResult) => boolean][] = [
-    ['number found', (r) => r.source === 'rule'],
-    ['AI >= 0.9', (r) => r.source === 'ai' && r.confidence >= 0.9],
-    ['AI 0.7-0.9', (r) => r.source === 'ai' && r.confidence >= 0.7 && r.confidence < 0.9],
-    ['AI < 0.7', (r) => r.source === 'ai' && r.confidence < 0.7],
+    ['number + AI', (r) => r.source === 'rule' && !r.check],
+    ['AI only', (r) => r.source === 'ai' && !r.check],
+    ['flagged', (r) => Boolean(r.check)],
   ];
   for (const [label, test] of groups) {
     const group = links.filter((item) => test(item.result!));
     lines.push(`  ${label.padEnd(15)}  ${share(group.filter(isCorrect).length, group.length)}`);
   }
+  const flagged = links.filter((item) => item.result!.check);
+  const wrong = links.filter((item) => !isCorrect(item));
+  lines.push(`  Wrong ones that were flagged: ${share(flagged.filter((item) => !isCorrect(item)).length, wrong.length)}`);
   lines.push('', `Untagged documents (check these in the report): ${untagged.length}`);
   for (const kind of ['link', 'new-contract', 'unrelated'] as const) {
     lines.push(`  ${kind.padEnd(15)}  ${untagged.filter((item) => item.result!.kind === kind).length}`);
   }
+  lines.push(`  flagged          ${untagged.filter((item) => item.result!.check).length}`);
   return lines.join('\n');
 }
