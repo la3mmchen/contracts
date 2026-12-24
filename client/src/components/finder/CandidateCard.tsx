@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, ExternalLink, FilePlus2, Link2, RotateCcw } from 'lucide-react';
+import { t } from '@/i18n';
 import type { Candidate, CandidateStatus } from '@/services/finderService';
 import { formatCurrency } from '@/lib/currencyFormatter';
 import { formatDate } from '@/lib/dates';
-import { ACTIVITY, describePayment, FINDING_LABELS, SIGNAL_LABELS } from '@/lib/finder';
-import { plural } from '@/lib/matching';
+import { ACTIVITY_TONES, describePayment } from '@/lib/finder';
 import { cn } from '@/lib/utils';
 import { Chip } from '@/components/Chip';
 import { Button } from '@/components/ui/button';
@@ -28,11 +28,11 @@ export const CandidateCard = ({ candidate: c, busy, onCreate, onLink, onStatus }
   const isMixed = c.subjects.length > 1;
   const allIds = c.documents.map((d) => d.documentId);
   const picked = ticked ? allIds.filter((id) => ticked.includes(id)) : isMixed ? [] : allIds;
-  const activity = ACTIVITY[c.activity];
+  const [activity, activityHint] = t.finder.activity[c.activity];
   const payment = describePayment(c);
 
   const groups = [...c.subjects, ...(c.documents.some((d) => !d.subject) ? [null] : [])].map((subject) => ({
-    label: subject ?? 'Without a subject',
+    label: subject ?? t.candidate.withoutSubject,
     ids: c.documents.filter((d) => d.subject === subject).map((d) => d.documentId),
   }));
   const isPicked = (ids: number[]) => ids.length === picked.length && ids.every((id) => picked.includes(id));
@@ -48,19 +48,19 @@ export const CandidateCard = ({ candidate: c, busy, onCreate, onLink, onStatus }
         <span className="min-w-0 flex-1 space-y-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className={cn('min-w-0 break-words font-medium', isWeak && 'font-normal text-muted-foreground')}>{c.provider}</span>
-            <Chip tone={isWeak ? 'neutral' : activity.tone} title={activity.hint}>
-              {activity.label}
+            <Chip tone={isWeak ? 'neutral' : ACTIVITY_TONES[c.activity]} title={activityHint}>
+              {activity}
             </Chip>
-            {isWeak && <Chip title="A single document without a clear sign of a contract">Weak hint</Chip>}
+            {isWeak && <Chip title={t.candidate.weakHint}>{t.candidate.weak}</Chip>}
           </span>
           <span className={cn('block break-words text-sm', isWeak && 'text-muted-foreground')}>
-            {[c.subjects.join(', ') || FINDING_LABELS[c.category], payment && isMixed ? `latest: ${payment}` : payment].filter(Boolean).join(' · ')}
+            {[c.subjects.join(', ') || t.finder.categories[c.category], payment && isMixed ? t.candidate.latest(payment) : payment].filter(Boolean).join(' · ')}
           </span>
           <span className="block text-xs text-muted-foreground">
             {[
-              FINDING_LABELS[c.category],
-              plural(c.documents.length, 'document'),
-              c.firstSeen === c.lastSeen ? `seen ${formatDate(c.lastSeen)}` : `${formatDate(c.firstSeen)} to ${formatDate(c.lastSeen)}`,
+              t.finder.categories[c.category],
+              t.common.documents(c.documents.length),
+              c.firstSeen === c.lastSeen ? t.candidate.seen(formatDate(c.lastSeen)) : t.candidate.period(formatDate(c.firstSeen), formatDate(c.lastSeen)),
             ].join(' · ')}
           </span>
         </span>
@@ -71,7 +71,7 @@ export const CandidateCard = ({ candidate: c, busy, onCreate, onLink, onStatus }
         <div className="border-t">
           {isOpen && isMixed && (
             <div className="space-y-2 px-3 py-3 text-sm sm:px-4">
-              <p>This may be more than one contract. Pick the documents of one, the rest stays on the list.</p>
+              <p>{t.candidate.mixed}</p>
               <div className="flex flex-wrap gap-2">
                 {groups.map((group) => (
                   <Button
@@ -92,7 +92,7 @@ export const CandidateCard = ({ candidate: c, busy, onCreate, onLink, onStatus }
                   className={cn(isPicked(allIds) && 'border-primary bg-primary/10')}
                   onClick={() => setTicked(allIds)}
                 >
-                  All ({allIds.length})
+                  {t.candidate.all(allIds.length)}
                 </Button>
               </div>
             </div>
@@ -119,10 +119,10 @@ export const CandidateCard = ({ candidate: c, busy, onCreate, onLink, onStatus }
                     <span className="block break-words text-xs text-muted-foreground">
                       {[
                         formatDate(d.created),
-                        SIGNAL_LABELS[d.signal],
+                        t.finder.signals[d.signal],
                         d.subject,
                         d.amount !== null && formatCurrency(d.amount, d.currency ?? 'EUR'),
-                        d.reference && `No. ${d.reference}`,
+                        d.reference && t.candidate.number(d.reference),
                       ]
                         .filter(Boolean)
                         .join(' · ')}
@@ -134,8 +134,8 @@ export const CandidateCard = ({ candidate: c, busy, onCreate, onLink, onStatus }
                     target="_blank"
                     rel="noopener noreferrer"
                     className="-m-2 p-3 text-muted-foreground hover:text-primary"
-                    aria-label={`Open ${d.title} in Paperless`}
-                    title="Open in Paperless"
+                    aria-label={t.common.openNamedInPaperless(d.title)}
+                    title={t.common.openInPaperless}
                   >
                     <ExternalLink className="h-4 w-4" />
                   </a>
@@ -148,26 +148,26 @@ export const CandidateCard = ({ candidate: c, busy, onCreate, onLink, onStatus }
             <div className="space-y-3 border-t p-3 sm:px-4">
               <div className="space-y-2">
                 <p className="text-xs text-muted-foreground">
-                  {picked.length === 0 ? 'Tick the documents that belong to one contract.' : `${picked.length} of ${allIds.length} documents ticked`}
+                  {picked.length === 0 ? t.candidate.tick : t.candidate.ticked(picked.length, allIds.length)}
                 </p>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Button disabled={busy || picked.length === 0} onClick={() => onCreate(picked)}>
                     <FilePlus2 />
-                    Create contract…
+                    {t.candidate.create}
                   </Button>
                   <Button variant="outline" disabled={busy || picked.length === 0} onClick={() => onLink(picked)}>
                     <Link2 />
-                    Link to existing contract…
+                    {t.candidate.link}
                   </Button>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-                <p className="text-xs text-muted-foreground max-sm:w-full">Or put the whole entry aside:</p>
-                <Button variant="ghost" size="sm" disabled={busy} title="Comes back when a newer document arrives" onClick={() => onStatus('ended')}>
-                  Has ended
+                <p className="text-xs text-muted-foreground max-sm:w-full">{t.candidate.aside}</p>
+                <Button variant="ghost" size="sm" disabled={busy} title={t.candidate.endedHint} onClick={() => onStatus('ended')}>
+                  {t.candidate.ended}
                 </Button>
-                <Button variant="ghost" size="sm" disabled={busy} title="Stays away for good" onClick={() => onStatus('dismissed')}>
-                  Not a contract
+                <Button variant="ghost" size="sm" disabled={busy} title={t.candidate.dismissHint} onClick={() => onStatus('dismissed')}>
+                  {t.candidate.dismiss}
                 </Button>
               </div>
             </div>
@@ -175,7 +175,7 @@ export const CandidateCard = ({ candidate: c, busy, onCreate, onLink, onStatus }
             <div className="border-t p-3 sm:px-4">
               <Button variant="outline" disabled={busy} onClick={() => onStatus('open')}>
                 <RotateCcw />
-                Put back on the list
+                {t.candidate.putBack}
               </Button>
             </div>
           )}

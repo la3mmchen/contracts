@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, AlertTriangle, Loader2, Search, SearchX } from 'lucide-react';
+import { t } from '@/i18n';
+import { errorText } from '@/i18n/errors';
 import type { Contract } from '@/types/contract';
 import type { Candidate, CandidateStatus, FinderStatus } from '@/services/finderService';
 import { ApiError } from '@/services/api';
@@ -9,7 +11,6 @@ import { useCandidateActions, useDecidedCandidates, useFinderRuns, useFinderStat
 import { useMatcherStatus } from '@/hooks/useMatcher';
 import { toast } from '@/hooks/use-toast';
 import { describeMatcherGap, describePeriod } from '@/lib/finder';
-import { plural } from '@/lib/matching';
 import { cn } from '@/lib/utils';
 import { CandidateCard } from '@/components/finder/CandidateCard';
 import { CreateContractDialog, LinkContractDialog, SearchDialog } from '@/components/finder/FinderDialogs';
@@ -21,16 +22,12 @@ import { ToastAction } from '@/components/ui/toast';
 
 const STEP = 50;
 
-const TABS: { status: CandidateStatus; label: string }[] = [
-  { status: 'open', label: 'Missing' },
-  { status: 'ended', label: 'Ended' },
-  { status: 'dismissed', label: 'Not a contract' },
-];
+const TABS: CandidateStatus[] = ['open', 'ended', 'dismissed'];
 
 const Loading = () => (
   <div className="flex min-h-[30vh] items-center justify-center gap-3 text-muted-foreground">
     <Loader2 className="h-5 w-5 animate-spin" />
-    Loading…
+    {t.common.loading}
   </div>
 );
 
@@ -38,10 +35,10 @@ const LoadError = ({ message, onRetry }: { message: string; onRetry: () => void 
   <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm">
     <AlertCircle className="h-4 w-4 shrink-0 text-destructive" />
     <span className="min-w-0 flex-1 break-words">
-      <span className="font-medium">Missing contracts could not be loaded.</span> {message}
+      <span className="font-medium">{t.finder.loadFailed}</span> {errorText(message)}
     </span>
     <Button variant="outline" size="sm" onClick={onRetry}>
-      Retry
+      {t.common.retry}
     </Button>
   </div>
 );
@@ -59,19 +56,15 @@ const Empty = ({ title, text }: { title: string; text: string }) => (
 /** Says what was searched. "Nothing found" never means that no contract is missing. */
 const describeEmpty = (status: FinderStatus, gap: string | null): { title: string; text: string } => {
   const { lastRun, running, counts, months } = status;
-  if (running) return { title: 'Nothing found so far', text: 'The search is still running. Results appear here.' };
-  if (!lastRun) return { title: 'Not searched yet', text: 'Start a search to find contracts that are not in the app.' };
-  const title = `${lastRun.found === 0 ? 'Nothing found' : 'Nothing open'} ${describePeriod(months)}`;
-  if (lastRun.error || lastRun.done < lastRun.total) return { title, text: 'The last search did not finish, so there may be more.' };
-  if (counts.failed > 0) return { title, text: `${plural(counts.failed, 'document')} could not be searched. See above.` };
-  if (gap) return { title, text: 'Not all documents were ready for the search, so there may be more. See above.' };
-  return {
-    title,
-    text:
-      counts.pending > 0
-        ? `${plural(counts.pending, 'more document')} can be searched now.`
-        : 'Contracts without a document in this period, or only visible on bank statements, are not found.',
-  };
+  const { empty } = t.finder;
+  if (running) return { title: empty.running, text: empty.runningText };
+  if (!lastRun) return { title: empty.never, text: empty.neverText };
+  const period = describePeriod(months);
+  const title = lastRun.found === 0 ? empty.nothingFound(period) : empty.nothingOpen(period);
+  if (lastRun.error || lastRun.done < lastRun.total) return { title, text: empty.unfinished };
+  if (counts.failed > 0) return { title, text: empty.failed(counts.failed) };
+  if (gap) return { title, text: empty.gap };
+  return { title, text: counts.pending > 0 ? empty.pending(counts.pending) : empty.limits };
 };
 
 interface ListProps {
@@ -96,11 +89,9 @@ const DecidedCandidates = ({ status, renderCard }: { status: 'ended' | 'dismisse
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        {status === 'ended'
-          ? 'You marked these as ended. An entry comes back by itself when a newer document arrives.'
-          : 'You said these are not contracts. They stay here until you put them back.'}
+        {status === 'ended' ? t.finder.endedIntro : t.finder.dismissedIntro}
       </p>
-      {data?.length ? <CandidateList candidates={data} renderCard={renderCard} /> : <p className="text-sm">Nothing here.</p>}
+      {data?.length ? <CandidateList candidates={data} renderCard={renderCard} /> : <p className="text-sm">{t.common.nothingHere}</p>}
     </div>
   );
 };
@@ -137,8 +128,8 @@ const MissingContracts = () => {
       title,
       description: contract.name,
       action: (
-        <ToastAction altText="Open contract" onClick={() => navigate(`/contract/${contract.id}`)}>
-          Open
+        <ToastAction altText={t.common.openContract} onClick={() => navigate(`/contract/${contract.id}`)}>
+          {t.common.open}
         </ToastAction>
       ),
     });
@@ -147,7 +138,7 @@ const MissingContracts = () => {
   const handleError = (problem: Error) => {
     if (!(problem instanceof ApiError) || problem.status !== 404) return;
     setAction(null);
-    toast({ title: 'Nothing was changed', description: `${problem.message}. The list has been reloaded.`, variant: 'destructive' });
+    toast({ title: t.finder.nothingChanged, description: t.finder.reloaded(errorText(problem)), variant: 'destructive' });
   };
 
   const handleStatus = (candidate: Candidate, next: CandidateStatus) =>
@@ -156,13 +147,13 @@ const MissingContracts = () => {
       {
         onSuccess: () =>
           toast({
-            title: next === 'open' ? 'Back on the list' : next === 'ended' ? 'Marked as ended' : 'Marked as not a contract',
+            title: next === 'open' ? t.finder.backOnList : next === 'ended' ? t.finder.markedEnded : t.finder.markedDismissed,
             description: candidate.provider,
             duration: 10000,
             action:
               next === 'open' ? undefined : (
-                <ToastAction altText="Undo" onClick={() => setStatus.mutate({ id: candidate.id, status: 'open' })}>
-                  Undo
+                <ToastAction altText={t.common.undo} onClick={() => setStatus.mutate({ id: candidate.id, status: 'open' })}>
+                  {t.common.undo}
                 </ToastAction>
               ),
           }),
@@ -187,7 +178,7 @@ const MissingContracts = () => {
     content = statusError ? (
       <LoadError message={statusError.message} onRetry={() => void refetchStatus()} />
     ) : (
-      <Empty title="Not available yet" text="This server can't search for missing contracts yet." />
+      <Empty title={t.finder.notAvailable} text={t.finder.notAvailableText} />
     );
   } else {
     let list: ReactNode;
@@ -205,7 +196,7 @@ const MissingContracts = () => {
             <p className="min-w-0 flex-1">
               {gap}{' '}
               <Link to="/review" className="font-medium underline">
-                Open Review
+                {t.finder.openReview}
               </Link>
             </p>
           </div>
@@ -213,26 +204,26 @@ const MissingContracts = () => {
         <FinderPanel status={status} error={statusError} onRetryStatus={() => void refetchStatus()} runs={runs} />
         {hasNew && candidates.length > 0 && (
           <div role="status" className="flex items-center gap-3 rounded-lg border border-info/25 bg-info/10 px-4 py-2 text-sm">
-            <span className="flex-1">The search has new results.</span>
+            <span className="flex-1">{t.finder.hasNew}</span>
             <Button variant="outline" size="sm" onClick={() => void refetch()}>
-              Load them
+              {t.common.loadThem}
             </Button>
           </div>
         )}
-        <div role="group" aria-label="Show" className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
+        <div role="group" aria-label={t.common.show} className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
           {TABS.map((entry) => (
             <button
-              key={entry.status}
+              key={entry}
               type="button"
-              aria-pressed={entry.status === tab}
-              onClick={() => setTab(entry.status)}
+              aria-pressed={entry === tab}
+              onClick={() => setTab(entry)}
               className={cn(
                 'h-9 shrink-0 whitespace-nowrap rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-accent max-md:h-10',
-                entry.status === tab && 'bg-primary/10 text-primary hover:bg-primary/10',
+                entry === tab && 'bg-primary/10 text-primary hover:bg-primary/10',
               )}
             >
-              {entry.label}
-              {entry.status === 'open' && data && <span className="tabular-nums"> {candidates.length}</span>}
+              {t.finder.tabs[entry]}
+              {entry === 'open' && data && <span className="tabular-nums"> {candidates.length}</span>}
             </button>
           ))}
         </div>
@@ -246,13 +237,13 @@ const MissingContracts = () => {
       <InboxSwitch />
       <header className="flex items-start justify-between gap-3 md:!mt-0">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Missing contracts</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Contracts you probably have, but that are not in the app yet.</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{t.finder.title}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t.finder.intro}</p>
         </div>
         {status && (
           <Button className="shrink-0" disabled={!status.configured || !!status.running || runs.start.isPending} onClick={() => setSearching(true)}>
             <Search />
-            Search…
+            {t.finder.search}
           </Button>
         )}
       </header>
@@ -277,7 +268,7 @@ const MissingContracts = () => {
           error={create.error}
           onClose={() => setAction(null)}
           onCreate={(input) =>
-            create.mutate({ id: action.candidate.id, input }, { onSuccess: handleDone('Draft created'), onError: handleError })
+            create.mutate({ id: action.candidate.id, input }, { onSuccess: handleDone(t.finder.draftCreated), onError: handleError })
           }
         />
       )}
@@ -292,7 +283,7 @@ const MissingContracts = () => {
           onLink={(contractId) =>
             link.mutate(
               { id: action.candidate.id, contractId, documentIds: action.documentIds },
-              { onSuccess: handleDone(`${plural(action.documentIds.length, 'document')} linked`), onError: handleError },
+              { onSuccess: handleDone(t.finder.linked(action.documentIds.length)), onError: handleError },
             )
           }
         />

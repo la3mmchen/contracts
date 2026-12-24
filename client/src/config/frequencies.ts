@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { getConfig } from '../services/config';
 
 // Default frequencies if no environment variable is provided
@@ -21,13 +22,9 @@ export const getFrequencies = (): readonly string[] => {
   return DEFAULT_FREQUENCIES;
 };
 
-// Get frequency display names (capitalized)
+// Name of a frequency for the screen. Unknown ones are capitalized.
 export const getFrequencyDisplayName = (frequency: string): string => {
-  // Handle special cases
-  if (frequency === 'bi-weekly') return 'Bi-Weekly';
-  if (frequency === 'one-time') return 'One-Time';
-  
-  return frequency.charAt(0).toUpperCase() + frequency.slice(1);
+  return (t.frequencies as Record<string, string>)[frequency] ?? frequency.charAt(0).toUpperCase() + frequency.slice(1);
 };
 
 // Type for frequency values

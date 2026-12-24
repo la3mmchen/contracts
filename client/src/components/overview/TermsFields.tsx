@@ -1,5 +1,5 @@
+import { t } from '@/i18n';
 import type { ContractTerms } from '@/types/contract';
-import { NOTICE_TARGET_LABELS } from '@/lib/overview';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from './Parts';
@@ -11,12 +11,12 @@ export const TermsFields = ({ value, onChange }: { value: ContractTerms; onChang
   return (
     <div className="space-y-4">
       <div className="space-y-1.5">
-        <Label htmlFor="terms-end">End of the current or minimum term</Label>
+        <Label htmlFor="terms-end">{t.terms.end}</Label>
         <Input id="terms-end" type="date" value={value.termEnd ?? ''} onChange={(e) => update({ termEnd: e.target.value || undefined })} />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
-          <Label htmlFor="terms-notice">Notice period</Label>
+          <Label htmlFor="terms-notice">{t.terms.notice}</Label>
           <Input
             id="terms-notice"
             type="number"
@@ -29,28 +29,28 @@ export const TermsFields = ({ value, onChange }: { value: ContractTerms; onChang
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="terms-unit">Unit</Label>
+          <Label htmlFor="terms-unit">{t.terms.unit}</Label>
           <NativeSelect
             id="terms-unit"
             value={value.noticeUnit ?? ''}
             onChange={(e) => update({ noticeUnit: (e.target.value || undefined) as ContractTerms['noticeUnit'] })}
           >
-            <option value="">Not known</option>
-            <option value="days">Days</option>
-            <option value="weeks">Weeks</option>
-            <option value="months">Months</option>
+            <option value="">{t.common.notKnown}</option>
+            <option value="days">{t.terms.units.days}</option>
+            <option value="weeks">{t.terms.units.weeks}</option>
+            <option value="months">{t.terms.units.months}</option>
           </NativeSelect>
         </div>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="terms-target">Can be cancelled</Label>
+        <Label htmlFor="terms-target">{t.terms.canBeCancelled}</Label>
         <NativeSelect
           id="terms-target"
           value={value.noticeTo ?? ''}
           onChange={(e) => update({ noticeTo: (e.target.value || undefined) as ContractTerms['noticeTo'] })}
         >
-          <option value="">Not known</option>
-          {Object.entries(NOTICE_TARGET_LABELS).map(([target, label]) => (
+          <option value="">{t.common.notKnown}</option>
+          {Object.entries(t.terms.targets).map(([target, label]) => (
             <option key={target} value={target}>
               {label.charAt(0).toUpperCase() + label.slice(1)}
             </option>
@@ -58,7 +58,7 @@ export const TermsFields = ({ value, onChange }: { value: ContractTerms; onChang
         </NativeSelect>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="terms-renewal">Renews for (months)</Label>
+        <Label htmlFor="terms-renewal">{t.terms.renewal}</Label>
         <Input
           id="terms-renewal"
           type="number"
@@ -69,7 +69,7 @@ export const TermsFields = ({ value, onChange }: { value: ContractTerms; onChang
           value={value.renewalMonths ?? ''}
           onChange={(e) => update({ renewalMonths: toNumber(e.target.value) })}
         />
-        <p className="text-xs text-muted-foreground">0 means that it runs on without a new fixed term. Leave empty if you don’t know.</p>
+        <p className="text-xs text-muted-foreground">{t.terms.renewalHint}</p>
       </div>
     </div>
   );

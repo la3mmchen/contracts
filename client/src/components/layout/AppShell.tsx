@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Download, FileText, Inbox, Info, LayoutDashboard, LogOut, Menu, Plus, SearchCheck, Upload, type LucideIcon } from 'lucide-react';
+import { formatNumber, t, type Messages } from '@/i18n';
 import { appConfig } from '@/config/app';
 import { useAuth } from '@/contexts/AuthContext';
 import { useContracts } from '@/contexts/ContractsContext';
@@ -19,16 +20,17 @@ import { cn } from '@/lib/utils';
 
 interface NavItem {
   to: string;
-  label: string;
+  /** Of its text in `t.nav` */
+  label: keyof Messages['nav'];
   icon: LucideIcon;
   isActive: (path: string) => boolean;
 }
 
 const NAV: Record<'overview' | 'contracts' | 'review' | 'missing', NavItem> = {
-  overview: { to: '/', label: 'Overview', icon: LayoutDashboard, isActive: (p) => p === '/' },
-  contracts: { to: LIST_PATH, label: 'Contracts', icon: FileText, isActive: (p) => p === LIST_PATH || p.startsWith('/contract/') },
-  review: { to: '/review', label: 'Review', icon: Inbox, isActive: (p) => p === '/review' },
-  missing: { to: '/missing-contracts', label: 'Missing', icon: SearchCheck, isActive: (p) => p === '/missing-contracts' },
+  overview: { to: '/', label: 'overview', icon: LayoutDashboard, isActive: (p) => p === '/' },
+  contracts: { to: LIST_PATH, label: 'contracts', icon: FileText, isActive: (p) => p === LIST_PATH || p.startsWith('/contract/') },
+  review: { to: '/review', label: 'review', icon: Inbox, isActive: (p) => p === '/review' },
+  missing: { to: '/missing-contracts', label: 'missing', icon: SearchCheck, isActive: (p) => p === '/missing-contracts' },
 };
 
 /** `problem` is shown even without open entries: an empty inbox may just be a broken one. */
@@ -41,8 +43,8 @@ const Counter = ({ count, problem, className }: { count: number; problem?: boole
         className,
       )}
     >
-      {problem ? '!' : count.toLocaleString('en')}
-      <span className="sr-only">{problem ? ' Problem' : ' open'}</span>
+      {problem ? '!' : formatNumber(count)}
+      <span className="sr-only">{` ${problem ? t.nav.problem : t.nav.open}`}</span>
     </span>
   ) : null;
 
@@ -65,7 +67,7 @@ const SideLink = ({ item, path, count = 0, problem }: NavLinkProps) => {
       )}
     >
       <item.icon className="h-4 w-4" />
-      <span className="flex-1">{item.label}</span>
+      <span className="flex-1">{t.nav[item.label]}</span>
       <Counter count={count} problem={problem} />
     </Link>
   );
@@ -83,7 +85,7 @@ const TabLink = ({ item, path, count = 0, problem }: NavLinkProps) => {
       )}
     >
       <item.icon className="h-5 w-5" />
-      {item.label}
+      {t.nav[item.label]}
       <Counter count={count} problem={problem} className="absolute left-1/2 top-0.5 ml-1.5 h-4 min-w-4 px-1 text-[10px]" />
     </Link>
   );
@@ -127,17 +129,17 @@ export const AppShell = () => {
     <>
       <Button variant="ghost" size="sm" className="w-full justify-start gap-3 text-muted-foreground" onClick={() => fileInput.current?.click()}>
         <Upload />
-        Import
+        {t.nav.import}
       </Button>
       <Button variant="ghost" size="sm" className="w-full justify-start gap-3 text-muted-foreground" onClick={exportContracts}>
         <Download />
-        Export
+        {t.nav.export}
       </Button>
       <ThemeToggle />
       {authEnabled && (
         <Button variant="ghost" size="sm" className="w-full justify-start gap-3 text-muted-foreground" onClick={() => void logout()}>
           <LogOut />
-          Log out
+          {t.nav.logOut}
         </Button>
       )}
     </>
@@ -150,7 +152,7 @@ export const AppShell = () => {
         type="file"
         accept=".json"
         className="hidden"
-        aria-label="Import contracts from a file"
+        aria-label={t.nav.importFile}
         onChange={(event) => {
           const file = event.target.files?.[0];
           if (file) importContracts(file);
@@ -165,9 +167,9 @@ export const AppShell = () => {
         </Link>
         <Button className="mb-4" onClick={() => openAdd()}>
           <Plus />
-          Add contract
+          {t.common.addContract}
         </Button>
-        <nav aria-label="Main" className="space-y-1">
+        <nav aria-label={t.nav.main} className="space-y-1">
           {hasOverview && <SideLink item={NAV.overview} path={pathname} />}
           <SideLink item={NAV.contracts} path={pathname} />
           <SideLink item={NAV.review} path={pathname} count={openCount} problem={matcherProblem} />
@@ -182,7 +184,7 @@ export const AppShell = () => {
         {isDemo && (
           <p className="flex items-start gap-2 border-b bg-info/10 px-4 py-2 text-xs text-info md:px-8">
             <Info className="mt-px h-3.5 w-3.5 shrink-0" />
-            Demo mode: sample data, changes are not saved.
+            {t.app.demo}
           </p>
         )}
         <div className="mx-auto max-w-6xl px-4 py-5 md:px-8 md:py-7">
@@ -190,7 +192,7 @@ export const AppShell = () => {
         </div>
       </main>
 
-      <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t bg-card md:hidden">
+      <nav aria-label={t.nav.main} className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t bg-card md:hidden">
         <div className={cn('grid', hasOverview ? 'grid-cols-5' : 'grid-cols-4')}>
           {hasOverview && <TabLink item={NAV.overview} path={pathname} />}
           <TabLink item={NAV.contracts} path={pathname} />
@@ -200,7 +202,7 @@ export const AppShell = () => {
             className="flex h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium text-primary"
           >
             <Plus className="h-5 w-5" />
-            Add
+            {t.common.add}
           </button>
           <TabLink
             item={{ ...NAV.review, isActive: (p) => NAV.review.isActive(p) || NAV.missing.isActive(p) }}
@@ -214,7 +216,7 @@ export const AppShell = () => {
             className="flex h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted-foreground"
           >
             <Menu className="h-5 w-5" />
-            More
+            {t.nav.more}
           </button>
         </div>
       </nav>
@@ -222,7 +224,7 @@ export const AppShell = () => {
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
         <SheetContent side="bottom" className="pb-safe rounded-t-lg p-4">
           <SheetTitle className="px-3 pb-2">{appConfig.name}</SheetTitle>
-          <SheetDescription className="sr-only">Import, export, theme and account</SheetDescription>
+          <SheetDescription className="sr-only">{t.nav.moreHint}</SheetDescription>
           <div className="space-y-1 pb-4">{tools}</div>
         </SheetContent>
       </Sheet>

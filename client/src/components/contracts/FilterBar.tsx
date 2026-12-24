@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, LayoutGrid, List, Search, SlidersHorizontal, X } from 'lucide-react';
+import { t } from '@/i18n';
 import { Contract, ContractFilters } from '@/types/contract';
 import { getCategories, getCategoryDisplayName } from '@/config/categories';
 import { getFrequencies, getFrequencyDisplayName } from '@/config/frequencies';
@@ -16,20 +17,20 @@ export type Layout = 'list' | 'grid';
 
 const ALL = 'all';
 
-const SORT_OPTIONS = [
-  { value: 'updatedAt', label: 'Updated' },
-  { value: 'name', label: 'Name' },
-  { value: 'amount', label: 'Amount' },
-  { value: 'endDate', label: 'End date' },
-  { value: 'company', label: 'Company' },
-  { value: 'createdAt', label: 'Created' },
-  { value: 'reference', label: 'Reference' },
+const getSortOptions = (): Option[] => [
+  { value: 'updatedAt', label: t.fields.updated },
+  { value: 'name', label: t.fields.name },
+  { value: 'amount', label: t.fields.amount },
+  { value: 'endDate', label: t.fields.endDate },
+  { value: 'company', label: t.fields.company },
+  { value: 'createdAt', label: t.fields.created },
+  { value: 'reference', label: t.fields.reference },
 ];
 
-const GROUP_OPTIONS = [
-  { value: 'category', label: 'Category' },
-  { value: 'person', label: 'Person' },
-  { value: 'updated', label: 'Last update' },
+const getGroupOptions = (): Option[] => [
+  { value: 'category', label: t.fields.category },
+  { value: 'person', label: t.fields.person },
+  { value: 'updated', label: t.filter.lastUpdate },
 ];
 
 interface Option {
@@ -49,7 +50,7 @@ interface PickerProps {
 }
 
 const Picker = ({ label, value, options, onChange, allLabel, inline }: PickerProps) => {
-  const id = `${inline ? 'bar' : 'panel'}-${label.toLowerCase().replace(/\W+/g, '-')}`;
+  const id = useId();
   return (
     <div className={inline ? undefined : 'space-y-1.5'}>
       {!inline && <Label htmlFor={id}>{label}</Label>}
@@ -132,10 +133,10 @@ export const FilterBar = ({ contracts, filters, onChange, onClear, layout, onLay
 
   const statusPicker = (inline: boolean) => (
     <Picker
-      label="Status"
+      label={t.fields.status}
       inline={inline}
       value={filters.status}
-      allLabel="All"
+      allLabel={t.common.all}
       options={getStatuses().map((s) => ({ value: s, label: getStatusDisplayName(s) }))}
       onChange={(v) => onChange({ status: v as ContractFilters['status'] })}
     />
@@ -145,10 +146,10 @@ export const FilterBar = ({ contracts, filters, onChange, onClear, layout, onLay
     <div className="flex items-end">
       <div className={inline ? undefined : 'flex-1'}>
         <Picker
-          label="Sort"
+          label={t.filter.sort}
           inline={inline}
           value={filters.sortBy}
-          options={SORT_OPTIONS}
+          options={getSortOptions()}
           onChange={(v) => onChange({ sortBy: v as ContractFilters['sortBy'] })}
         />
       </div>
@@ -156,19 +157,19 @@ export const FilterBar = ({ contracts, filters, onChange, onClear, layout, onLay
         variant="ghost"
         size="icon"
         onClick={() => onChange({ sortOrder: ascending ? 'desc' : 'asc' })}
-        aria-label={ascending ? 'Sorted ascending, switch to descending' : 'Sorted descending, switch to ascending'}
-        title={ascending ? 'Ascending' : 'Descending'}
+        aria-label={ascending ? t.filter.toDescending : t.filter.toAscending}
+        title={ascending ? t.filter.ascending : t.filter.descending}
       >
         {ascending ? <ArrowUpNarrowWide /> : <ArrowDownWideNarrow />}
       </Button>
     </div>
   );
   const groupPicker = (inline: boolean) => (
-    <Picker label="Group" inline={inline} value={groupBy} options={GROUP_OPTIONS} onChange={(v) => onGroupByChange(v as GroupBy)} />
+    <Picker label={t.filter.group} inline={inline} value={groupBy} options={getGroupOptions()} onChange={(v) => onGroupByChange(v as GroupBy)} />
   );
   const layoutToggle = (
-    <div className="flex rounded-md border p-0.5" role="group" aria-label="Layout">
-      {([['list', List, 'List'], ['grid', LayoutGrid, 'Grid']] as const).map(([value, Icon, label]) => (
+    <div className="flex rounded-md border p-0.5" role="group" aria-label={t.filter.layout}>
+      {([['list', List, t.filter.layoutList], ['grid', LayoutGrid, t.filter.layoutGrid]] as const).map(([value, Icon, label]) => (
         <button
           key={value}
           type="button"
@@ -188,16 +189,16 @@ export const FilterBar = ({ contracts, filters, onChange, onClear, layout, onLay
   );
 
   const toggles: { key: 'needsMoreInfo' | 'draft' | 'pinned' | 'optimizable'; label: string; count: number }[] = [
-    { key: 'needsMoreInfo', label: 'Needs attention', count: contracts.filter((c) => c.needsMoreInfo || c.draft).length },
-    { key: 'draft', label: 'Draft', count: contracts.filter((c) => c.draft).length },
-    { key: 'optimizable', label: 'To optimize', count: contracts.filter((c) => c.optimizable).length },
-    { key: 'pinned', label: 'Pinned', count: contracts.filter((c) => c.pinned).length },
+    { key: 'needsMoreInfo', label: t.filter.needsAttention, count: contracts.filter((c) => c.needsMoreInfo || c.draft).length },
+    { key: 'draft', label: t.filter.draft, count: contracts.filter((c) => c.draft).length },
+    { key: 'optimizable', label: t.filter.optimize, count: contracts.filter((c) => c.optimizable).length },
+    { key: 'pinned', label: t.filter.pinned, count: contracts.filter((c) => c.pinned).length },
   ];
   const yesNoPicker = (key: 'needsMoreInfo' | 'pinned' | 'hasAdditionalFields' | 'hasConnections', label: string, yes: string, no: string) => (
     <Picker
       label={label}
       value={filters[key] === undefined ? undefined : String(filters[key])}
-      allLabel="All"
+      allLabel={t.common.all}
       options={[
         { value: 'true', label: yes },
         { value: 'false', label: no },
@@ -213,8 +214,8 @@ export const FilterBar = ({ contracts, filters, onChange, onClear, layout, onLay
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             ref={searchInput}
-            aria-label="Search contracts"
-            placeholder="Search contracts"
+            aria-label={t.filter.search}
+            placeholder={t.filter.search}
             value={term}
             onChange={(e) => setTerm(e.target.value)}
             onKeyDown={(e) => {
@@ -229,7 +230,7 @@ export const FilterBar = ({ contracts, filters, onChange, onClear, layout, onLay
             <button
               type="button"
               onClick={() => setTerm('')}
-              aria-label="Clear search"
+              aria-label={t.filter.clearSearch}
               className="absolute right-0 top-0 flex h-full w-9 items-center justify-center text-muted-foreground hover:text-foreground"
             >
               <X className="h-4 w-4" />
@@ -244,7 +245,7 @@ export const FilterBar = ({ contracts, filters, onChange, onClear, layout, onLay
         </div>
         <Button variant="outline" className="bg-card" onClick={() => setPanelOpen(true)}>
           <SlidersHorizontal />
-          Filter
+          {t.filter.title}
           {active.length > 0 && <span className="tabular-nums text-primary">{active.length}</span>}
         </Button>
       </div>
@@ -256,7 +257,7 @@ export const FilterBar = ({ contracts, filters, onChange, onClear, layout, onLay
               key={f.key}
               type="button"
               onClick={() => onChange({ [f.key]: undefined })}
-              aria-label={`Remove filter ${f.label}`}
+              aria-label={t.filter.removeFilter(f.label)}
               className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 pl-3 pr-2 text-xs font-medium text-primary hover:border-primary max-md:h-9"
             >
               <span className="truncate">{f.label}</span>
@@ -264,7 +265,7 @@ export const FilterBar = ({ contracts, filters, onChange, onClear, layout, onLay
             </button>
           ))}
           <Button variant="link" size="sm" className="h-7 px-1 text-xs" onClick={onClear}>
-            Clear all
+            {t.filter.clearAll}
           </Button>
         </div>
       )}
@@ -272,8 +273,8 @@ export const FilterBar = ({ contracts, filters, onChange, onClear, layout, onLay
       <Sheet open={panelOpen} onOpenChange={setPanelOpen}>
         <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-sm">
           <div className="border-b px-5 py-4">
-            <SheetTitle>Filter</SheetTitle>
-            <SheetDescription className="sr-only">Narrow down the contract list</SheetDescription>
+            <SheetTitle>{t.filter.title}</SheetTitle>
+            <SheetDescription className="sr-only">{t.filter.hint}</SheetDescription>
           </div>
           <div className="scrollbar-thin flex-1 space-y-4 overflow-y-auto px-5 py-4">
             <div className="space-y-4 lg:hidden">
@@ -283,25 +284,25 @@ export const FilterBar = ({ contracts, filters, onChange, onClear, layout, onLay
               {layoutToggle}
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {toggles.map((t) => (
+              {toggles.map(({ key, label, count }) => (
                 <Button
-                  key={t.key}
+                  key={key}
                   variant="outline"
                   size="sm"
-                  aria-pressed={filters[t.key] === true}
-                  className={cn('justify-between px-3', filters[t.key] === true && 'border-primary bg-primary/10 text-primary')}
+                  aria-pressed={filters[key] === true}
+                  className={cn('justify-between px-3', filters[key] === true && 'border-primary bg-primary/10 text-primary')}
                   // These cut across every status, so switching one on drops the status filter.
-                  onClick={() => onChange(filters[t.key] === true ? { [t.key]: undefined } : { [t.key]: true, status: undefined })}
+                  onClick={() => onChange(filters[key] === true ? { [key]: undefined } : { [key]: true, status: undefined })}
                 >
-                  {t.label}
-                  <span className="tabular-nums text-muted-foreground">{t.count}</span>
+                  {label}
+                  <span className="tabular-nums text-muted-foreground">{count}</span>
                 </Button>
               ))}
             </div>
             <Picker
-              label="Category"
+              label={t.fields.category}
               value={filters.category}
-              allLabel="All"
+              allLabel={t.common.all}
               options={[
                 ...countValues(contracts.map((c) => c.category), getCategoryDisplayName),
                 ...getCategories()
@@ -311,41 +312,41 @@ export const FilterBar = ({ contracts, filters, onChange, onClear, layout, onLay
               onChange={(category) => onChange({ category })}
             />
             <Picker
-              label="Person"
+              label={t.fields.person}
               value={filters.familyMember}
-              allLabel="All"
+              allLabel={t.common.all}
               options={countValues(contracts.map((c) => c.familyMember))}
               onChange={(familyMember) => onChange({ familyMember })}
             />
             <Picker
-              label="Company"
+              label={t.fields.company}
               value={filters.company}
-              allLabel="All"
+              allLabel={t.common.all}
               options={countValues(contracts.map((c) => c.company))}
               onChange={(company) => onChange({ company })}
             />
             <Picker
-              label="Tag"
+              label={t.filter.tag}
               value={filters.tags?.[0]}
-              allLabel="All"
+              allLabel={t.common.all}
               options={countValues(contracts.flatMap((c) => c.tags ?? []))}
               onChange={(tag) => onChange({ tags: tag ? [tag] : undefined })}
             />
             <Picker
-              label="Billed"
+              label={t.fields.billed}
               value={filters.frequency}
-              allLabel="All"
+              allLabel={t.common.all}
               options={getFrequencies().map((f) => ({ value: f, label: getFrequencyDisplayName(f) }))}
               onChange={(v) => onChange({ frequency: v as ContractFilters['frequency'] })}
             />
-            {yesNoPicker('needsMoreInfo', 'Completeness', 'Needs attention', 'Complete')}
-            {yesNoPicker('pinned', 'Pinned', 'Pinned only', 'Not pinned')}
-            {yesNoPicker('hasAdditionalFields', 'Custom fields', 'With custom fields', 'Without')}
-            {yesNoPicker('hasConnections', 'Connections', 'With connections', 'Without')}
+            {yesNoPicker('needsMoreInfo', t.filter.completeness, t.filter.needsAttention, t.filter.complete)}
+            {yesNoPicker('pinned', t.filter.pinned, t.filter.pinnedOnly, t.filter.notPinned)}
+            {yesNoPicker('hasAdditionalFields', t.fields.customFields, t.filter.withCustomFields, t.filter.without)}
+            {yesNoPicker('hasConnections', t.fields.connections, t.filter.withConnections, t.filter.without)}
             <Picker
-              label="Connected to"
+              label={t.filter.connectedTo}
               value={filters.connectedTo}
-              allLabel="Any contract"
+              allLabel={t.filter.anyContract}
               options={[...contracts]
                 .filter((c) => c.contractId)
                 .sort((a, b) => a.name.localeCompare(b.name))
@@ -356,10 +357,10 @@ export const FilterBar = ({ contracts, filters, onChange, onClear, layout, onLay
           <div className="pb-safe border-t">
             <div className="flex gap-2 px-5 py-3">
               <Button variant="outline" className="flex-1" onClick={onClear} disabled={active.length === 0}>
-                Clear all
+                {t.filter.clearAll}
               </Button>
               <Button className="flex-1" onClick={() => setPanelOpen(false)}>
-                Show contracts
+                {t.filter.showContracts}
               </Button>
             </div>
           </div>

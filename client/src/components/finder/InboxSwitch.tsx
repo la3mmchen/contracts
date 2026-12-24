@@ -1,20 +1,20 @@
 import { Link, useLocation } from 'react-router-dom';
+import { t } from '@/i18n';
 import { useFinderStatus } from '@/hooks/useFinder';
 import { cn } from '@/lib/utils';
-
-const TABS = [
-  { to: '/review', label: 'Documents' },
-  { to: '/missing-contracts', label: 'Missing contracts' },
-];
 
 /** On a phone both pages share one place in the bottom bar. On a desktop each has its own in the sidebar. */
 export const InboxSwitch = () => {
   const { pathname } = useLocation();
   const { data: status, error } = useFinderStatus();
   if (!status && !error) return null;
+  const tabs = [
+    { to: '/review', label: t.finder.switchDocuments },
+    { to: '/missing-contracts', label: t.finder.title },
+  ];
   return (
-    <nav aria-label="Review" className="grid grid-cols-2 rounded-lg bg-muted p-1 md:hidden">
-      {TABS.map(({ to, label }) => (
+    <nav aria-label={t.review.title} className="grid grid-cols-2 rounded-lg bg-muted p-1 md:hidden">
+      {tabs.map(({ to, label }) => (
         <Link
           key={to}
           to={to}

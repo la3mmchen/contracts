@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import type { DocumentRole } from '@/types/contract';
 import { DOCUMENT_ROLES } from '@/lib/documentRoles';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -18,8 +19,8 @@ export const RoleSelect = ({ value, onChange, label, disabled, className }: Role
     </SelectTrigger>
     <SelectContent>
       {DOCUMENT_ROLES.map((role) => (
-        <SelectItem key={role.value} value={role.value}>
-          {role.label}
+        <SelectItem key={role} value={role}>
+          {t.documentRoles[role]}
         </SelectItem>
       ))}
     </SelectContent>

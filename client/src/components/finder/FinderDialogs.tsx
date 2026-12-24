@@ -1,10 +1,11 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
+import { t } from '@/i18n';
+import { errorText } from '@/i18n/errors';
 import type { Contract } from '@/types/contract';
 import type { Candidate, NewContractInput } from '@/services/finderService';
 import { getCategories, getCategoryDisplayName } from '@/config/categories';
-import { DEFAULT_MONTHS, FINDING_LABELS, MONTH_OPTIONS } from '@/lib/finder';
-import { plural } from '@/lib/matching';
+import { DEFAULT_MONTHS, MONTH_OPTIONS } from '@/lib/finder';
 import { cn } from '@/lib/utils';
 import { ContractSelect } from '@/components/review/ContractSelect';
 import { Button } from '@/components/ui/button';
@@ -39,7 +40,7 @@ const Frame = ({ title, description, busy, onClose, onSubmit, footer, children }
           {children}
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
-              Cancel
+              {t.common.cancel}
             </Button>
             {footer}
           </DialogFooter>
@@ -61,9 +62,9 @@ const Option = ({ name, checked, onSelect, children }: { name: string; checked: 
   </label>
 );
 
-const Problem = ({ message }: { message: string }) => (
+const Problem = ({ error }: { error: Error }) => (
   <p role="alert" className="break-words rounded-md bg-destructive/10 px-3 py-2 text-sm">
-    {/[.!?]$/.test(message) ? message : `${message}.`} The list has been reloaded.
+    {t.finder.reloadedInDialog(errorText(error))}
   </p>
 );
 
@@ -76,15 +77,15 @@ interface SearchDialogProps {
 }
 
 export const SearchDialog = ({ gap, model, onStart, onClose }: SearchDialogProps) => {
-  const [months, setMonths] = useState(DEFAULT_MONTHS);
+  const [months, setMonths] = useState<number>(DEFAULT_MONTHS);
   const name = useId();
   return (
     <Frame
-      title="Search for missing contracts?"
-      description="Looks at documents the matcher found no contract for, and only at those it has not searched before."
+      title={t.finderDialogs.searchTitle}
+      description={t.finderDialogs.searchText}
       onClose={onClose}
       onSubmit={() => onStart(months)}
-      footer={<Button type="submit">{gap ? 'Send to Mistral and search anyway' : 'Send to Mistral and search'}</Button>}
+      footer={<Button type="submit">{gap ? t.finderDialogs.startAnyway : t.finderDialogs.start}</Button>}
     >
       {gap && (
         <p role="alert" className="flex items-start gap-2 rounded-md bg-warning/10 px-3 py-2 text-sm">
@@ -93,18 +94,17 @@ export const SearchDialog = ({ gap, model, onStart, onClose }: SearchDialogProps
         </p>
       )}
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-medium">How old may the documents be?</legend>
+        <legend className="mb-2 text-sm font-medium">{t.finderDialogs.howOld}</legend>
         {MONTH_OPTIONS.map((option) => (
-          <Option key={option.months} name={name} checked={months === option.months} onSelect={() => setMonths(option.months)}>
-            <span className="block font-medium">{option.label}</span>
-            <span className="block text-xs text-muted-foreground">{option.hint}</span>
+          <Option key={option} name={name} checked={months === option} onSelect={() => setMonths(option)}>
+            <span className="block font-medium">{t.finder.months[option][0]}</span>
+            <span className="block text-xs text-muted-foreground">{t.finder.months[option][1]}</span>
           </Option>
         ))}
       </fieldset>
-      <p className="text-sm text-muted-foreground">Yearly contracts often send only one letter a year. They need at least 14 months.</p>
+      <p className="text-sm text-muted-foreground">{t.finderDialogs.yearly}</p>
       <p className="text-sm">
-        <span className="font-medium">The text of these documents is sent to Mistral ({model}), and that costs money.</span> You can stop the search
-        at any time.
+        <span className="font-medium">{t.finderDialogs.costs(model)}</span> {t.finderDialogs.canStop}
       </p>
     </Frame>
   );
@@ -133,32 +133,32 @@ export const CreateContractDialog = ({
   const complete = !!name.trim() && !!company.trim();
   return (
     <Frame
-      title="Create contract"
-      description={`Creates a draft and links ${plural(documentIds.length, 'document')} to it. Amount, start and number are taken from the documents, so check them afterwards.`}
+      title={t.finderDialogs.createTitle}
+      description={t.finderDialogs.createText(documentIds.length)}
       busy={busy}
       onClose={onClose}
       onSubmit={() => complete && !busy && onCreate({ documentIds, name: name.trim(), company: company.trim(), category: category || undefined })}
       footer={
         <Button type="submit" disabled={busy || !complete}>
           {busy && <Loader2 className="animate-spin" />}
-          Create draft
+          {t.finderDialogs.createDraft}
         </Button>
       }
     >
-      {error && <Problem message={error.message} />}
+      {error && <Problem error={error} />}
       <div className="space-y-1.5">
-        <Label htmlFor="finder-name">Name</Label>
+        <Label htmlFor="finder-name">{t.fields.name}</Label>
         <Input id="finder-name" maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="finder-company">Company</Label>
+        <Label htmlFor="finder-company">{t.fields.company}</Label>
         <Input id="finder-company" maxLength={200} value={company} onChange={(e) => setCompany(e.target.value)} />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="finder-category">Category</Label>
+        <Label htmlFor="finder-category">{t.fields.category}</Label>
         <Select value={category} onValueChange={setCategory}>
           <SelectTrigger id="finder-category" className="h-9 max-md:h-10">
-            <SelectValue placeholder="Choose a category" />
+            <SelectValue placeholder={t.finderDialogs.chooseCategory} />
           </SelectTrigger>
           <SelectContent>
             {getCategories().map((value) => (
@@ -169,7 +169,7 @@ export const CreateContractDialog = ({
           </SelectContent>
         </Select>
         <p className="text-xs text-muted-foreground">
-          The finder says “{FINDING_LABELS[candidate.category]}”. Without a choice the draft gets “Other”.
+          {t.finderDialogs.categoryHint(t.finder.categories[candidate.category])}
         </p>
       </div>
     </Frame>
@@ -190,22 +190,22 @@ export const LinkContractDialog = ({
   const similar = candidate.similarContractIds.map((id) => contracts.find((c) => c.id === id)).filter((c): c is Contract => !!c);
   return (
     <Frame
-      title="Link to an existing contract"
-      description={`Links ${plural(documentIds.length, 'document')} from ${candidate.provider}. The contract itself is not changed.`}
+      title={t.finderDialogs.linkTitle}
+      description={t.finderDialogs.linkText(documentIds.length, candidate.provider)}
       busy={busy}
       onClose={onClose}
       onSubmit={() => contractId && !busy && onLink(contractId)}
       footer={
         <Button type="submit" disabled={busy || !contractId}>
           {busy && <Loader2 className="animate-spin" />}
-          Link {plural(documentIds.length, 'document')}
+          {t.finderDialogs.link(documentIds.length)}
         </Button>
       }
     >
-      {error && <Problem message={error.message} />}
+      {error && <Problem error={error} />}
       {similar.length > 0 && (
         <fieldset className="space-y-2">
-          <legend className="mb-2 text-sm font-medium">Contracts with a similar company</legend>
+          <legend className="mb-2 text-sm font-medium">{t.finderDialogs.similar}</legend>
           <div className="max-h-64 space-y-2 overflow-y-auto">
             {similar.map((c) => (
               <Option key={c.id} name={name} checked={contractId === c.id} onSelect={() => setContractId(c.id)}>
@@ -217,7 +217,7 @@ export const LinkContractDialog = ({
         </fieldset>
       )}
       <div className="space-y-1.5">
-        <Label htmlFor="finder-contract">{similar.length > 0 ? 'Or another contract' : 'Contract'}</Label>
+        <Label htmlFor="finder-contract">{similar.length > 0 ? t.common.orAnotherContract : t.common.contract}</Label>
         <ContractSelect id="finder-contract" contracts={contracts} value={contractId} onChange={setContractId} disabled={busy} />
       </div>
     </Frame>

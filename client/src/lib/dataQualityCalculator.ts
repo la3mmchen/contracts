@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { Contract } from '@/types/contract';
 
 export interface DataQualityScore {
@@ -22,49 +23,47 @@ export const calculateDataQualityScore = (
   const maxScore = 47; // Reduced after making amount optional
   const missingFields: string[] = [];
   const suggestions: string[] = [];
+  const addMissing = ([field, suggestion]: string[]) => {
+    missingFields.push(field);
+    suggestions.push(suggestion);
+  };
 
   // Critical Fields (15 points each) - Required for a basic contract
   if (contract.name?.trim()) {
     score += 15;
   } else {
-    missingFields.push('Contract Name');
-    suggestions.push('Add a descriptive contract name');
+    addMissing(t.quality.fields.name);
   }
 
   if (contract.company?.trim()) {
     score += 15;
   } else {
-    missingFields.push('Company Name');
-    suggestions.push('Specify the company or vendor name');
+    addMissing(t.quality.fields.company);
   }
 
   // Important Fields (8 points each) - Add significant value
   if (contract.description?.trim()) {
     score += 8;
   } else {
-    missingFields.push('Description');
-    suggestions.push('Add a contract description');
+    addMissing(t.quality.fields.description);
   }
 
   if (contract.contactInfo?.email?.trim()) {
     score += 8;
   } else {
-    missingFields.push('Contact Email');
-    suggestions.push('Add a contact email');
+    addMissing(t.quality.fields.email);
   }
 
   if (contract.contactInfo?.phone?.trim()) {
     score += 8;
   } else {
-    missingFields.push('Contact Phone');
-    suggestions.push('Add a contact phone number');
+    addMissing(t.quality.fields.phone);
   }
 
   if (contract.notes?.trim()) {
     score += 8;
   } else {
-    missingFields.push('Notes');
-    suggestions.push('Add relevant notes or comments');
+    addMissing(t.quality.fields.notes);
   }
 
   // Nice-to-Have Fields (3 points each) - Enhance the contract
@@ -114,8 +113,8 @@ export const calculateDataQualityScore = (
     if (options.paperlessDocumentCount && options.paperlessDocumentCount > 0) {
       score += 3;
     } else {
-      missingFields.push('Linked Documents');
-      suggestions.push('Link documents in Paperless with tag c:' + contract.id.substring(0, 8));
+      missingFields.push(t.quality.documents);
+      suggestions.push(t.quality.documentsHint(`c:${contract.id.substring(0, 8)}`));
     }
   }
 

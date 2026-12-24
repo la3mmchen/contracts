@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, ExternalLink, FilePlus2, History, Loader2, X } from 'lucide-react';
+import { t } from '@/i18n';
 import type { Contract, DocumentRole } from '@/types/contract';
 import type { AcceptOptions, Suggestion } from '@/services/reviewService';
 import { getFieldChanges } from '@/lib/fieldChanges';
@@ -17,16 +18,10 @@ import { cn } from '@/lib/utils';
 import { ContractSelect } from './ContractSelect';
 import { Evidence } from './Evidence';
 
-const HEADINGS: Record<Suggestion['kind'], string> = {
-  link: 'Belongs to a contract',
-  'new-contract': 'New contract',
-  unrelated: 'Not a contract document',
-};
-
 /** Which of two candidates is which, where the matcher knows it. */
 const candidateNote = (suggestion: Suggestion, contractId: string): string | null => {
   if (suggestion.check !== 'number-and-ai-disagree') return null;
-  return contractId === suggestion.contractId ? 'The number points here' : 'Picked by the AI';
+  return contractId === suggestion.contractId ? t.suggestion.numberPointsHere : t.suggestion.pickedByAi;
 };
 
 interface CandidateProps {
@@ -50,14 +45,14 @@ const Candidate = ({ contract, name, note, linked, checked, disabled, onSelect }
     <span className="min-w-0 space-y-1">
       <span className="block break-words font-medium">{contract.name}</span>
       <span className="block break-words text-xs text-muted-foreground">
-        {[contract.company, contract.reference, contract.familyMember, `${formatDate(contract.startDate)} to ${formatDate(contract.endDate, 'open')}`]
+        {[contract.company, contract.reference, contract.familyMember, t.suggestion.period(formatDate(contract.startDate), formatDate(contract.endDate, t.suggestion.openEnd))]
           .filter(Boolean)
           .join(' · ')}
       </span>
       <span className="flex flex-wrap items-center gap-2 text-xs">
         <StatusChip status={contract.status} />
         {note && <span className="text-muted-foreground">{note}</span>}
-        {linked && <span className="text-muted-foreground">Linked now</span>}
+        {linked && <span className="text-muted-foreground">{t.suggestion.linkedNow}</span>}
       </span>
     </span>
   </label>
@@ -117,28 +112,28 @@ export const SuggestionCard = ({ suggestion, contracts, busy, shortcuts, onAccep
 
   const acceptLabel =
     kind === 'new-contract'
-      ? 'Create contract…'
+      ? t.suggestion.createContract
       : kind === 'unrelated'
-        ? 'Confirm'
+        ? t.suggestion.confirm
         : mustChoose && !contract
-          ? 'Choose a contract'
+          ? t.suggestion.choose
           : fields.length === 0
-            ? 'Accept link'
-            : `Accept link + ${fields.length} ${fields.length === 1 ? 'change' : 'changes'}`;
+            ? t.suggestion.acceptLink
+            : t.suggestion.acceptWithChanges(fields.length);
 
   return (
     <article className="rounded-lg border bg-card" aria-label={title}>
       <div className="space-y-4 p-4 sm:p-5">
         <div>
           <div className="flex items-center justify-between gap-3 text-xs">
-            <span className="font-medium text-primary">{HEADINGS[kind]}</span>
+            <span className="font-medium text-primary">{t.suggestion.kinds[kind]}</span>
             <Evidence suggestion={suggestion} />
           </div>
           <h2 className="mt-1.5 break-words text-lg font-semibold leading-snug">
             {doc ? (
               <a href={doc.paperlessUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
                 {title}
-                <ExternalLink className="ml-2 inline h-3.5 w-3.5 text-muted-foreground" aria-label="Opens in Paperless" />
+                <ExternalLink className="ml-2 inline h-3.5 w-3.5 text-muted-foreground" aria-label={t.common.opensInPaperless} />
               </a>
             ) : (
               title
@@ -147,7 +142,7 @@ export const SuggestionCard = ({ suggestion, contracts, busy, shortcuts, onAccep
           <p className="text-sm text-muted-foreground">
             {doc
               ? [formatDate(doc.created), doc.correspondent, doc.documentType].filter(Boolean).join(' · ')
-              : "This document can't be loaded from Paperless right now."}
+              : t.suggestion.notLoaded}
           </p>
         </div>
 
@@ -156,7 +151,7 @@ export const SuggestionCard = ({ suggestion, contracts, busy, shortcuts, onAccep
             <p>{warning}</p>
             {suggestion.check === 'differs-from-link' && linkedTo.length > 0 && (
               <p>
-                Linked now:{' '}
+                {t.suggestion.linkedNowTo}{' '}
                 {linkedTo.map((c, i) => (
                   <span key={c.id}>
                     {i > 0 && ', '}
@@ -171,13 +166,13 @@ export const SuggestionCard = ({ suggestion, contracts, busy, shortcuts, onAccep
         )}
 
         <div className="border-l-2 border-primary/40 pl-3 text-sm">
-          <p className="text-xs text-muted-foreground">Reason</p>
+          <p className="text-xs text-muted-foreground">{t.suggestion.reason}</p>
           <p className="break-words">{suggestion.reason}</p>
         </div>
 
         {mustChoose && (
           <fieldset className="space-y-2">
-            <legend className="mb-2 text-sm font-medium">Which contract is it?</legend>
+            <legend className="mb-2 text-sm font-medium">{t.suggestion.which}</legend>
             <div className="grid gap-2 sm:grid-cols-2">
               {candidates.map((c) => (
                 <Candidate
@@ -200,10 +195,10 @@ export const SuggestionCard = ({ suggestion, contracts, busy, shortcuts, onAccep
             {kind === 'link' && (
               <div className="min-w-0 space-y-1.5">
                 <div className="flex items-baseline justify-between">
-                  <Label htmlFor={`contract-${suggestion.id}`}>{mustChoose ? 'Or another contract' : 'Contract'}</Label>
+                  <Label htmlFor={`contract-${suggestion.id}`}>{mustChoose ? t.common.orAnotherContract : t.common.contract}</Label>
                   {contract && (
                     <Link to={`/contract/${contract.id}`} className="text-xs text-primary hover:underline">
-                      Open
+                      {t.common.open}
                     </Link>
                   )}
                 </div>
@@ -217,15 +212,15 @@ export const SuggestionCard = ({ suggestion, contracts, busy, shortcuts, onAccep
               </div>
             )}
             <div className="space-y-1.5">
-              <p className="text-sm font-medium leading-none">Role</p>
-              <RoleSelect value={role} onChange={setRole} label="Role" disabled={busy} className="max-sm:w-full" />
+              <p className="text-sm font-medium leading-none">{t.suggestion.role}</p>
+              <RoleSelect value={role} onChange={setRole} label={t.suggestion.role} disabled={busy} className="max-sm:w-full" />
             </div>
           </div>
         )}
 
         {kind !== 'unrelated' && changes.length > 0 && (
           <div>
-            <h3 className="text-sm font-medium">{kind === 'link' ? 'Changes to the contract' : 'Suggested values'}</h3>
+            <h3 className="text-sm font-medium">{kind === 'link' ? t.suggestion.changes : t.suggestion.values}</h3>
             <ul className="mt-1.5 divide-y rounded-md border">
               {changes.map((change) => {
                 const id = `${suggestion.id}-${change.key}`;
@@ -236,7 +231,7 @@ export const SuggestionCard = ({ suggestion, contracts, busy, shortcuts, onAccep
                       {kind === 'link' && (
                         <>
                           <span className="text-muted-foreground line-through">{change.from}</span>
-                          <ArrowRight className="h-3 w-3 text-muted-foreground" aria-label="becomes" />
+                          <ArrowRight className="h-3 w-3 text-muted-foreground" aria-label={t.suggestion.becomes} />
                         </>
                       )}
                       <span className="break-words font-medium">{change.to}</span>
@@ -270,12 +265,12 @@ export const SuggestionCard = ({ suggestion, contracts, busy, shortcuts, onAccep
       </div>
 
       <div className="flex gap-2 border-t p-3 sm:px-5">
-        <Button variant="ghost" size="icon" className="sm:mr-auto" onClick={onHistory} aria-label={`History of ${title}`} title="History">
+        <Button variant="ghost" size="icon" className="sm:mr-auto" onClick={onHistory} aria-label={t.common.historyOf(title)} title={t.common.history}>
           <History />
         </Button>
         <Button variant="outline" className="max-sm:flex-1" disabled={busy} onClick={onReject}>
           <X />
-          Reject
+          {t.suggestion.reject}
           {shortcuts && <kbd className="text-xs text-muted-foreground">R</kbd>}
         </Button>
         <Button className="max-sm:flex-[2]" disabled={!canAccept} onClick={accept}>

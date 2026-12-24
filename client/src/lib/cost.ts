@@ -1,4 +1,5 @@
 import { Contract } from '@/types/contract';
+import { t } from '@/i18n';
 import { getFrequencyDisplayName } from '@/config/frequencies';
 import { formatCurrency } from '@/lib/currencyFormatter';
 
@@ -37,4 +38,4 @@ export const getMonthlyIncome = (contracts: Contract[]): CurrencyTotal[] => sumP
 export const formatPayment = ({ amount, currency, frequency }: Partial<Contract>): string =>
   amount
     ? [formatCurrency(Math.abs(amount), currency ?? 'EUR'), frequency && getFrequencyDisplayName(frequency).toLowerCase()].filter(Boolean).join(' ')
-    : 'No amount';
+    : t.money.noAmount;

@@ -1,4 +1,5 @@
 import { Contract, ContractFilters } from '@/types/contract';
+import { t } from '@/i18n';
 import { getCategories, getCategoryDisplayName } from '@/config/categories';
 import { getStatusDisplayName } from '@/config/statuses';
 import { getFrequencyDisplayName } from '@/config/frequencies';
@@ -63,20 +64,20 @@ export const getActiveFilters = (f: ContractFilters): ActiveFilter[] => {
   const yesNo = (key: keyof ContractFilters, value: boolean | undefined, yes: string, no: string) => {
     if (value !== undefined) add(key, value ? yes : no);
   };
-  if (f.searchTerm) add('searchTerm', `“${f.searchTerm}”`);
+  if (f.searchTerm) add('searchTerm', t.formats.quoted(f.searchTerm));
   if (f.status) add('status', getStatusDisplayName(f.status));
   if (f.category) add('category', getCategoryDisplayName(f.category));
   if (f.familyMember) add('familyMember', f.familyMember);
   if (f.company) add('company', f.company);
   if (f.frequency) add('frequency', getFrequencyDisplayName(f.frequency));
   if (f.tags?.length) add('tags', f.tags.map((t) => `#${t}`).join(' '));
-  yesNo('needsMoreInfo', f.needsMoreInfo, 'Needs attention', 'Complete');
-  yesNo('draft', f.draft, 'Draft', 'Not a draft');
-  yesNo('pinned', f.pinned, 'Pinned', 'Not pinned');
-  yesNo('optimizable', f.optimizable, 'To optimize', 'Not to optimize');
-  yesNo('hasAdditionalFields', f.hasAdditionalFields, 'Has custom fields', 'No custom fields');
-  yesNo('hasConnections', f.hasConnections, 'Has connections', 'No connections');
-  if (f.connectedTo) add('connectedTo', `Connected to ${f.connectedTo}`);
+  yesNo('needsMoreInfo', f.needsMoreInfo, t.filter.needsAttention, t.filter.complete);
+  yesNo('draft', f.draft, t.filter.draft, t.filter.notDraft);
+  yesNo('pinned', f.pinned, t.filter.pinned, t.filter.notPinned);
+  yesNo('optimizable', f.optimizable, t.filter.optimize, t.filter.notOptimize);
+  yesNo('hasAdditionalFields', f.hasAdditionalFields, t.filter.hasCustomFields, t.filter.noCustomFields);
+  yesNo('hasConnections', f.hasConnections, t.filter.hasConnections, t.filter.noConnections);
+  if (f.connectedTo) add('connectedTo', t.filter.connectedToNamed(f.connectedTo));
   return list;
 };
 
@@ -158,13 +159,13 @@ const UNCATEGORIZED = '__uncategorized__';
 const UNASSIGNED = '__unassigned__';
 const UPDATED_UNKNOWN = 'updated:unknown';
 const UPDATED_BUCKETS = [
-  { key: 'updated:this-month', label: 'Updated this month', maxMonths: 1 },
-  { key: 'updated:last-month', label: 'Updated last month', maxMonths: 2 },
-  { key: 'updated:2-3-months', label: '2–3 months ago', maxMonths: 4 },
-  { key: 'updated:4-6-months', label: '4–6 months ago', maxMonths: 7 },
-  { key: 'updated:6-12-months', label: '6–12 months ago', maxMonths: 13 },
-  { key: 'updated:over-a-year', label: 'Over a year ago', maxMonths: Infinity },
-];
+  { key: 'updated:this-month', maxMonths: 1 },
+  { key: 'updated:last-month', maxMonths: 2 },
+  { key: 'updated:2-3-months', maxMonths: 4 },
+  { key: 'updated:4-6-months', maxMonths: 7 },
+  { key: 'updated:6-12-months', maxMonths: 13 },
+  { key: 'updated:over-a-year', maxMonths: Infinity },
+] as const;
 
 const groupKey = (c: Contract, groupBy: GroupBy): string => {
   if (groupBy === 'person') return c.familyMember?.trim() || UNASSIGNED;
@@ -176,10 +177,10 @@ const groupKey = (c: Contract, groupBy: GroupBy): string => {
 };
 
 const groupLabel = (key: string, groupBy: GroupBy): string => {
-  if (key === UNASSIGNED) return 'Unassigned';
-  if (key === UNCATEGORIZED) return 'Uncategorized';
-  if (key === UPDATED_UNKNOWN) return 'Unknown';
-  if (groupBy === 'updated') return UPDATED_BUCKETS.find((b) => b.key === key)!.label;
+  if (key === UNASSIGNED) return t.list.groups.unassigned;
+  if (key === UNCATEGORIZED) return t.list.groups.uncategorized;
+  if (key === UPDATED_UNKNOWN) return t.list.groups.unknown;
+  if (groupBy === 'updated') return t.list.groups[key as (typeof UPDATED_BUCKETS)[number]['key']];
   return groupBy === 'person' ? key : getCategoryDisplayName(key);
 };
 
@@ -190,7 +191,7 @@ export const groupContracts = (contracts: Contract[], groupBy: GroupBy): Contrac
     groups.set(key, [...(groups.get(key) ?? []), c]);
   }
 
-  const order = groupBy === 'category' ? [...getCategories()] : UPDATED_BUCKETS.map((b) => b.key);
+  const order = groupBy === 'category' ? [...getCategories()] : UPDATED_BUCKETS.map((b): string => b.key);
   const rank = (key: string) => (order.includes(key) ? order.indexOf(key) : order.length);
   return [...groups]
     .sort(([a], [b]) =>

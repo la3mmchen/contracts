@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { AlertCircle, AlertTriangle, Loader2, RotateCcw, Square } from 'lucide-react';
+import { t } from '@/i18n';
+import { errorText } from '@/i18n/errors';
 import type { MatchFailure } from '@/services/matcherService';
 import { formatDateTime } from '@/lib/dates';
-import { plural } from '@/lib/matching';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -29,7 +30,7 @@ export const Notice = ({ tone, children, action }: NoticeProps) => (
     ) : (
       <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
     )}
-    <div className="min-w-0 flex-1 break-words">{children}</div>
+    <div className="min-w-0 flex-1 basis-20 break-words">{children}</div>
     {action}
   </div>
 );
@@ -54,14 +55,14 @@ export const RunProgress = ({ label, run, results, stop }: RunProgressProps) => 
       <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" />
       <p className="min-w-0 flex-1">
         <span className="font-medium">{label}:</span>{' '}
-        {run.total > 0 ? `${run.done.toLocaleString('en')} of ${run.total.toLocaleString('en')}` : 'looking for documents…'}
+        {run.total > 0 ? t.common.progress(run.done, run.total) : t.runs.looking}
       </p>
       <Button variant="outline" size="sm" disabled={stop.isPending} onClick={() => stop.mutate()}>
         {stop.isPending ? <Loader2 className="animate-spin" /> : <Square />}
-        {stop.isPending ? 'Stopping…' : 'Stop'}
+        {stop.isPending ? t.runs.stopping : t.runs.stop}
       </Button>
     </div>
-    <Progress className="h-2" value={run.total > 0 ? (run.done / run.total) * 100 : 0} aria-label="Progress of the run" />
+    <Progress className="h-2" value={run.total > 0 ? (run.done / run.total) * 100 : 0} aria-label={t.runs.progress} />
     <p className="text-xs text-muted-foreground">{results}</p>
   </div>
 );
@@ -87,11 +88,11 @@ export const Failures = ({ failures, text, canRetry, onRetry, onSelect }: Failur
         action={
           <>
             <Button variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
-              {open ? 'Hide' : 'Show'}
+              {open ? t.runs.hide : t.runs.show}
             </Button>
             <Button variant="outline" size="sm" disabled={!canRetry} onClick={onRetry}>
               <RotateCcw />
-              Retry failed
+              {t.runs.retryFailed}
             </Button>
           </>
         }
@@ -105,14 +106,14 @@ export const Failures = ({ failures, text, canRetry, onRetry, onSelect }: Failur
               <li key={f.documentId} className="break-words">
                 {onSelect ? (
                   <button type="button" className="font-medium text-primary hover:underline" onClick={() => onSelect(f.documentId)}>
-                    Document {f.documentId}
+                    {t.common.document(f.documentId)}
                   </button>
                 ) : (
-                  <span className="font-medium">Document {f.documentId}</span>
+                  <span className="font-medium">{t.common.document(f.documentId)}</span>
                 )}
-                : {f.message}
+                : {errorText(f.message)}
                 <span className="block text-xs text-muted-foreground">
-                  {plural(f.attempts, 'attempt')}, last on {formatDateTime(f.at)}
+                  {t.runs.attempts(f.attempts, formatDateTime(f.at))}
                 </span>
               </li>
             ))}

@@ -1,6 +1,8 @@
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import './index.css'
+import { setLanguage } from './i18n'
+import { loadConfig } from './services/config'
 
 // Initialize theme to prevent flash of unstyled content
 const initializeTheme = () => {
@@ -21,4 +23,9 @@ const initializeTheme = () => {
 // Initialize theme before rendering
 initializeTheme();
 
-createRoot(document.getElementById("root")!).render(<App />);
+// The language has to be known before the first render. loadConfig falls back
+// to its defaults, so the app also starts when there is no config.
+loadConfig().then((config) => {
+  setLanguage(config.LANGUAGE);
+  createRoot(document.getElementById("root")!).render(<App />);
+});

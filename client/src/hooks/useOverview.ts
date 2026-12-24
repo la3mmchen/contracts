@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { t } from '@/i18n';
+import { errorText } from '@/i18n/errors';
 import { useContracts } from '@/contexts/ContractsContext';
 import { retryUnlessAnswered } from '@/hooks/useMatcher';
 import { toast } from '@/hooks/use-toast';
@@ -65,14 +67,17 @@ export const useStartPage = () => {
   };
 };
 
-const describe = (error: Error) => (/[.!?]$/.test(error.message) ? error.message : `${error.message}.`);
+const describe = (error: Error) => {
+  const text = errorText(error);
+  return /[.!?]$/.test(text) ? text : `${text}.`;
+};
 
 export const useAnalysisRuns = () => {
   const queryClient = useQueryClient();
   const onSettled = () => queryClient.invalidateQueries({ queryKey: ANALYSIS_KEY });
   const onError = (title: string) => (error: Error) => toast({ title, description: describe(error), variant: 'destructive' });
-  const start = useMutation({ mutationFn: overviewService.startRun, onSettled, onError: onError('Analysis not started') });
-  const stop = useMutation({ mutationFn: () => overviewService.stopRun(), onSettled, onError: onError('Analysis not stopped') });
+  const start = useMutation({ mutationFn: overviewService.startRun, onSettled, onError: onError(t.analysis.notStarted) });
+  const stop = useMutation({ mutationFn: () => overviewService.stopRun(), onSettled, onError: onError(t.analysis.notStopped) });
   return { start, stop };
 };
 
@@ -101,7 +106,7 @@ export const useOverviewActions = () => {
   const reject = useMutation({ mutationFn: overviewService.reject, onSettled: reload });
   const classify = useMutation({ mutationFn: overviewService.classify, onSettled: reloadAll });
   const configure = useMutation({ mutationFn: overviewService.configure, onSettled: reload });
-  const onError = (error: Error) => toast({ title: 'Nothing was changed', description: describe(error), variant: 'destructive' });
+  const onError = (error: Error) => toast({ title: t.overview.nothingChanged, description: describe(error), variant: 'destructive' });
   const dismiss = useMutation({
     mutationFn: ({ id, dismissed }: { id: string; dismissed: boolean }) => overviewService.dismiss(id, dismissed),
     onSettled: reload,

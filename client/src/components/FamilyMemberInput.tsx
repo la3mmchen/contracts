@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { t } from '@/i18n';
 import { Input } from '@/components/ui/input';
 import { Contract } from '@/types/contract';
 
@@ -132,7 +133,7 @@ export const FamilyMemberInput: React.FC<FamilyMemberInputProps> = ({
           className="absolute z-50 w-full mt-1 bg-popover text-popover-foreground border border-border rounded-md shadow-lg px-3 py-2"
         >
           <span className="text-sm text-muted-foreground">
-            No existing family members match "{value}"
+            {t.form.noPersonMatches(value)}
           </span>
         </div>
       )}

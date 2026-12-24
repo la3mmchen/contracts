@@ -1,10 +1,10 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, Check, ChevronDown, ExternalLink, HelpCircle, Minus, Plus, Settings2, Users, type LucideIcon } from 'lucide-react';
+import { t } from '@/i18n';
 import type { Contract } from '@/types/contract';
 import type { CellMark, CoverageCell, NeedRow, Overview } from '@/services/overviewService';
-import { CELL_LABELS, describeCell, IMPORTANCE_LABELS } from '@/lib/overview';
-import { plural } from '@/lib/matching';
+import { describeCell } from '@/lib/overview';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -37,7 +37,7 @@ const Cell = ({ need, cell, onOpen, showPerson }: CellProps) => {
     <>
       <Icon className="h-4 w-4 shrink-0" aria-hidden />
       {showPerson && cell.person && <span className="text-foreground">{cell.person}:</span>}
-      {CELL_LABELS[cell.status]}
+      {t.coverage.cells[cell.status]}
       <span className="sr-only">
         , {need.label}
         {!showPerson && cell.person ? `, ${cell.person}` : ''}
@@ -58,7 +58,7 @@ const Cell = ({ need, cell, onOpen, showPerson }: CellProps) => {
 const MissingHint = ({ count }: { count: number }) =>
   count > 0 ? (
     <Link to="/missing-contracts" className="block py-0.5 text-xs text-primary hover:underline">
-      {plural(count, 'possible contract')} found
+      {t.coverage.found(count)}
     </Link>
   ) : null;
 
@@ -69,14 +69,14 @@ const summarize = (row: NeedRow): { text: string; tone: string }[] => {
     const cells = by(status);
     if (cells.length === 0) return [];
     const names = cells.every((c) => c.person) && cells.length < row.cells.length ? `: ${cells.map((c) => c.person).join(', ')}` : '';
-    return [{ text: `${CELL_LABELS[status]}${names}`, tone: LOOKS[status].className }];
+    return [{ text: `${t.coverage.cells[status]}${names}`, tone: LOOKS[status].className }];
   });
   if (parts.length > 0) return parts;
-  if (by('none').length === row.cells.length) return [{ text: 'None', tone: 'text-muted-foreground' }];
+  if (by('none').length === row.cells.length) return [{ text: t.coverage.cells.none, tone: 'text-muted-foreground' }];
   const first = row.cells[0]?.status;
-  if (first && by(first).length === row.cells.length) return [{ text: CELL_LABELS[first], tone: LOOKS[first].className }];
+  if (first && by(first).length === row.cells.length) return [{ text: t.coverage.cells[first], tone: LOOKS[first].className }];
   const covered = by('covered').length + by('shared').length;
-  return [{ text: `${covered} of ${row.cells.length} covered`, tone: 'text-muted-foreground' }];
+  return [{ text: t.coverage.coveredOf(covered, row.cells.length), tone: 'text-muted-foreground' }];
 };
 
 const PhoneNeed = ({ row, onOpen }: { row: NeedRow; onOpen: (cell: CoverageCell) => void }) => {
@@ -147,32 +147,32 @@ const CellDialog = ({ need, cell, contracts, onMark, onAdd, onConfirm, onClose }
         {cell.contractIds.length > 0 && <ContractLinks ids={cell.contractIds} contracts={contracts} />}
         {need.missingCandidateIds.length > 0 && !isCovered && (
           <p className="text-sm">
-            Your documents may contain a fitting contract.{' '}
+            {t.coverage.mayContain}{' '}
             <Link to="/missing-contracts" className="font-medium text-primary hover:underline">
-              Look at missing contracts
+              {t.coverage.lookAtMissing}
             </Link>
           </p>
         )}
         {!isCovered && (
           <div className="flex flex-wrap gap-2">
-            {unconfirmed.length > 0 && <Button onClick={() => onConfirm(unconfirmed)}>Confirm…</Button>}
+            {unconfirmed.length > 0 && <Button onClick={() => onConfirm(unconfirmed)}>{t.overview.confirm}</Button>}
             {isMarked ? (
               <Button variant="outline" onClick={() => onMark(null)}>
-                Remove this mark
+                {t.coverage.removeMark}
               </Button>
             ) : (
               <>
                 <Button variant="outline" onClick={() => onMark('not-needed')}>
-                  Not needed
+                  {t.coverage.cells['not-needed']}
                 </Button>
                 <Button variant="outline" onClick={() => onMark('elsewhere')}>
-                  Covered elsewhere
+                  {t.coverage.coveredElsewhere}
                 </Button>
               </>
             )}
             <Button variant="outline" onClick={onAdd}>
               <Plus />
-              Add contract
+              {t.common.addContract}
             </Button>
           </div>
         )}
@@ -210,13 +210,13 @@ export const CoverageSection = ({ coverage, contracts, unsorted, onMark, onAdd, 
   if (nothingSorted && !showAnyway) {
     body = (
       <div className="space-y-3 p-4 text-sm">
-        <p>It is not known yet what your contracts cover, so everything would look like a gap. Run the analysis to get suggestions, or sort them yourself.</p>
+        <p>{t.coverage.nothingSorted}</p>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" className="max-md:h-10" onClick={() => onConfirm()}>
-            Sort contracts myself
+            {t.coverage.sortMyself}
           </Button>
           <Button size="sm" variant="ghost" className="max-md:h-10" onClick={() => setShowAnyway(true)}>
-            Show anyway
+            {t.coverage.showAnyway}
           </Button>
         </div>
       </div>
@@ -225,15 +225,15 @@ export const CoverageSection = ({ coverage, contracts, unsorted, onMark, onAdd, 
     body = (
       <>
         <p className="px-4 pt-3 text-sm">
-          <span className="font-medium">{plural(coverage.gaps, 'gap')}</span>
-          {coverage.toConfirm > 0 && `, ${coverage.toConfirm} to confirm`}, {coverage.covered} fine.{' '}
-          <span className="text-muted-foreground">Optional needs do not count.</span>
+          <span className="font-medium">{t.coverage.gaps(coverage.gaps)}</span>
+          {coverage.toConfirm > 0 && `, ${t.coverage.toConfirm(coverage.toConfirm)}`}, {t.coverage.fine(coverage.covered)}{' '}
+          <span className="text-muted-foreground">{t.coverage.optionalNote}</span>
         </p>
         {unsorted.length > 0 && (
           <p className="px-4 pt-1 text-sm text-muted-foreground">
-            {plural(unsorted.length, 'contract')} {unsorted.length === 1 ? 'is' : 'are'} not sorted yet, so a gap may be wrong.{' '}
+            {t.coverage.unsorted(unsorted.length)}{' '}
             <button type="button" className="font-medium text-primary hover:underline" onClick={() => onConfirm(unsorted)}>
-              Sort them
+              {t.coverage.sortThem}
             </button>
           </p>
         )}
@@ -242,8 +242,8 @@ export const CoverageSection = ({ coverage, contracts, unsorted, onMark, onAdd, 
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-muted-foreground">
-                <th className="py-2 pr-3 font-normal">Need</th>
-                {persons.length === 0 && <th className="py-2 font-normal">Household</th>}
+                <th className="py-2 pr-3 font-normal">{t.coverage.need}</th>
+                {persons.length === 0 && <th className="py-2 font-normal">{t.coverage.household}</th>}
                 {persons.map((p) => (
                   <th key={p.name} className="px-2 py-2 font-normal">
                     {p.name}
@@ -263,14 +263,14 @@ export const CoverageSection = ({ coverage, contracts, unsorted, onMark, onAdd, 
                     <tr key={row.id} className="border-t">
                       <th scope="row" className="py-1.5 pr-3 text-left font-normal">
                         {row.label}
-                        {row.importance === 'optional' && <span className="text-xs text-muted-foreground"> · {IMPORTANCE_LABELS.optional}</span>}
+                        {row.importance === 'optional' && <span className="text-xs text-muted-foreground"> · {t.overview.importance.optional}</span>}
                         <MissingHint count={row.missingCandidateIds.length} />
                       </th>
                       {row.scope === 'household' ? (
                         <td colSpan={Math.max(persons.length, 1)}>
                           <span className="flex items-center gap-1">
                             <Cell need={row} cell={row.cells[0]} onOpen={() => setSelected({ need: row, cell: row.cells[0] })} />
-                            <span className="text-xs text-muted-foreground">for the household</span>
+                            <span className="text-xs text-muted-foreground">{t.coverage.forHousehold}</span>
                           </span>
                         </td>
                       ) : (
@@ -304,11 +304,11 @@ export const CoverageSection = ({ coverage, contracts, unsorted, onMark, onAdd, 
         <div className="mt-2 border-t px-4">
           {hidden > 0 && (
             <button type="button" className="min-h-10 text-sm font-medium text-primary hover:underline" onClick={() => setShowOptional(!showOptional)}>
-              {showOptional ? 'Hide optional needs without a contract' : `Show ${plural(hidden, 'optional need')} without a contract`}
+              {showOptional ? t.coverage.hideOptional : t.coverage.showOptional(hidden)}
             </button>
           )}
           {coverage.otherContractIds.length > 0 && (
-            <Disclosure title={`${plural(coverage.otherContractIds.length, 'active contract')} with none of these needs`}>
+            <Disclosure title={t.coverage.others(coverage.otherContractIds.length)}>
               <ContractLinks ids={coverage.otherContractIds} contracts={contracts} />
             </Disclosure>
           )}
@@ -320,12 +320,12 @@ export const CoverageSection = ({ coverage, contracts, unsorted, onMark, onAdd, 
   const close = () => setSelected(null);
   return (
     <Panel
-      title="Who is covered for what"
+      title={t.coverage.title}
       flush
       action={
         <Button variant="ghost" size="sm" onClick={onSettings}>
           <Settings2 />
-          Needs and people
+          {t.coverage.settings}
         </Button>
       }
     >

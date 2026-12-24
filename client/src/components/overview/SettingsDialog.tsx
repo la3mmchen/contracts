@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { ChevronDown, Plus, Trash2 } from 'lucide-react';
+import { t } from '@/i18n';
+import { errorText } from '@/i18n/errors';
 import type { Contract } from '@/types/contract';
 import type { Need, OverviewSettings, Person } from '@/services/overviewService';
 import { useOverviewActions } from '@/hooks/useOverview';
 import { toast } from '@/hooks/use-toast';
-import { IMPORTANCE_LABELS, samePerson, slugify } from '@/lib/overview';
+import { samePerson, slugify } from '@/lib/overview';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -28,9 +30,9 @@ const NeedEditor = ({ need, groups, open, onToggle, onChange, onRemove }: NeedEd
   <li className="py-1">
     <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-h-11 w-full items-center gap-2 text-left text-sm">
       <span className="min-w-0 flex-1">
-        <span className="block break-words font-medium">{need.label || 'New need'}</span>
+        <span className="block break-words font-medium">{need.label || t.settings.newNeed}</span>
         <span className="block text-xs text-muted-foreground">
-          {need.group || 'No group'} · {IMPORTANCE_LABELS[need.importance]}, {need.scope === 'person' ? 'for each person' : 'for the household'}
+          {need.group || t.settings.noGroup} · {t.overview.importance[need.importance]}, {need.scope === 'person' ? t.settings.forEach : t.settings.forHousehold}
         </span>
       </span>
       <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
@@ -38,11 +40,11 @@ const NeedEditor = ({ need, groups, open, onToggle, onChange, onRemove }: NeedEd
     {open && (
       <div className="grid gap-3 pb-3 pt-1 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor={`need-label-${need.id}`}>Name</Label>
+          <Label htmlFor={`need-label-${need.id}`}>{t.fields.name}</Label>
           <Input id={`need-label-${need.id}`} maxLength={100} value={need.label} onChange={(e) => onChange({ label: e.target.value })} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor={`need-group-${need.id}`}>Group</Label>
+          <Label htmlFor={`need-group-${need.id}`}>{t.settings.group}</Label>
           <Input id={`need-group-${need.id}`} maxLength={100} list="need-groups" value={need.group} onChange={(e) => onChange({ group: e.target.value })} />
           <datalist id="need-groups">
             {groups.map((group) => (
@@ -51,38 +53,38 @@ const NeedEditor = ({ need, groups, open, onToggle, onChange, onRemove }: NeedEd
           </datalist>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor={`need-importance-${need.id}`}>Importance</Label>
+          <Label htmlFor={`need-importance-${need.id}`}>{t.settings.importance}</Label>
           <NativeSelect
             id={`need-importance-${need.id}`}
             value={need.importance}
             onChange={(e) => onChange({ importance: e.target.value as Need['importance'] })}
           >
-            <option value="essential">Essential: a gap if missing</option>
-            <option value="recommended">Recommended: a gap if missing</option>
-            <option value="optional">Optional: never a gap</option>
+            <option value="essential">{t.settings.essential}</option>
+            <option value="recommended">{t.settings.recommended}</option>
+            <option value="optional">{t.settings.optional}</option>
           </NativeSelect>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor={`need-scope-${need.id}`}>Needed</Label>
+          <Label htmlFor={`need-scope-${need.id}`}>{t.settings.needed}</Label>
           <NativeSelect id={`need-scope-${need.id}`} value={need.scope} onChange={(e) => onChange({ scope: e.target.value as Need['scope'] })}>
-            <option value="person">By each person</option>
-            <option value="household">Once for the household</option>
+            <option value="person">{t.settings.byEach}</option>
+            <option value="household">{t.settings.once}</option>
           </NativeSelect>
         </div>
         <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor={`need-hint-${need.id}`}>Hint for the AI</Label>
+          <Label htmlFor={`need-hint-${need.id}`}>{t.settings.hint}</Label>
           <Input
             id={`need-hint-${need.id}`}
             maxLength={200}
             value={need.hint ?? ''}
-            placeholder="Other names, or what it is not"
+            placeholder={t.settings.hintExample}
             onChange={(e) => onChange({ hint: e.target.value || undefined })}
           />
         </div>
         <div className="sm:col-span-2">
           <Button type="button" variant="outline" size="sm" className="max-md:h-10" onClick={onRemove}>
             <Trash2 />
-            Remove
+            {t.common.remove}
           </Button>
         </div>
       </div>
@@ -118,7 +120,7 @@ export const SettingsDialog = ({ needs: savedNeeds, people: savedPeople, contrac
   const save = (settings: OverviewSettings) =>
     configure.mutate(settings, {
       onSuccess: () => {
-        toast({ title: 'Settings saved' });
+        toast({ title: t.settings.saved });
         onClose();
       },
     });
@@ -129,11 +131,11 @@ export const SettingsDialog = ({ needs: savedNeeds, people: savedPeople, contrac
     if (incomplete) {
       setTab('needs');
       setOpenId(incomplete.id);
-      return setInvalid('Every need has to have a name and a group.');
+      return setInvalid(t.settings.incompleteNeed);
     }
-    if (cleanNeeds.length === 0) return setInvalid('Keep at least one need.');
-    if (cleanPeople.some((p) => !p.name)) return setInvalid('Every person has to have a name.');
-    if (new Set(cleanPeople.map((p) => p.name.toLowerCase())).size !== cleanPeople.length) return setInvalid('Two people have the same name.');
+    if (cleanNeeds.length === 0) return setInvalid(t.settings.noNeeds);
+    if (cleanPeople.some((p) => !p.name)) return setInvalid(t.settings.incompletePerson);
+    if (new Set(cleanPeople.map((p) => p.name.toLowerCase())).size !== cleanPeople.length) return setInvalid(t.settings.samePerson);
     setInvalid(null);
     // The id also tells the AI what is meant, so make it from the name.
     const ids = savedNeeds.map((n) => n.id);
@@ -151,24 +153,24 @@ export const SettingsDialog = ({ needs: savedNeeds, people: savedPeople, contrac
   return (
     <FormDialog
       large
-      title="Needs and people"
-      description="What your household needs contracts for, and who belongs to it."
-      submitLabel="Save"
+      title={t.settings.title}
+      description={t.settings.text}
+      submitLabel={t.common.save}
       canSubmit={needsChanged || peopleChanged}
       dirty={needsChanged || peopleChanged}
       busy={configure.isPending}
-      error={invalid ?? configure.error?.message}
+      error={invalid ?? errorText(configure.error)}
       onSubmit={submit}
       onClose={onClose}
     >
       <div className="space-y-4">
         <Choice<'needs' | 'people'>
-          label="Settings"
+          label={t.settings.label}
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'needs', label: 'Needs' },
-            { value: 'people', label: 'People' },
+            { value: 'needs', label: t.settings.needs },
+            { value: 'people', label: t.settings.people },
           ]}
         />
         {tab === 'needs' ? (
@@ -192,7 +194,7 @@ export const SettingsDialog = ({ needs: savedNeeds, people: savedPeople, contrac
               <li key={p.key} className="space-y-1">
                 <div className="flex items-center gap-2">
                   <Input
-                    aria-label="Name"
+                    aria-label={t.fields.name}
                     maxLength={100}
                     value={p.name}
                     disabled={p.fixed}
@@ -204,7 +206,7 @@ export const SettingsDialog = ({ needs: savedNeeds, people: savedPeople, contrac
                       type="button"
                       variant="ghost"
                       size="icon"
-                      aria-label={`Remove ${p.name || 'person'}`}
+                      aria-label={t.settings.removePerson(p.name)}
                       onClick={() => setPeople(people.filter((other) => other.key !== p.key))}
                     >
                       <Trash2 />
@@ -213,12 +215,12 @@ export const SettingsDialog = ({ needs: savedNeeds, people: savedPeople, contrac
                 </div>
                 <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
                   <Checkbox checked={p.shared} onCheckedChange={(next) => updatePerson(p.key, { shared: next === true })} />
-                  Not a person: stands for everyone, like “Family”
+                  {t.settings.standsForAll}
                 </label>
               </li>
             ))}
             {people.some((p) => p.fixed) && (
-              <li className="text-xs text-muted-foreground">Grey names come from your contracts. To rename or remove them, change those contracts.</li>
+              <li className="text-xs text-muted-foreground">{t.settings.fixedNames}</li>
             )}
           </ul>
         )}
@@ -232,24 +234,24 @@ export const SettingsDialog = ({ needs: savedNeeds, people: savedPeople, contrac
                 className="max-md:h-10"
                 onClick={() => {
                   const id = `new-${Date.now()}`;
-                  setNeeds([...needs, { id, label: '', group: 'Other', scope: 'household', importance: 'recommended' }]);
+                  setNeeds([...needs, { id, label: '', group: t.settings.otherGroup, scope: 'household', importance: 'recommended' }]);
                   setOpenId(id);
                 }}
               >
                 <Plus />
-                Add need
+                {t.settings.addNeed}
               </Button>
               <Button type="button" variant="ghost" size="sm" className="max-md:h-10" onClick={() => setAskRestore(true)}>
-                Restore default list
+                {t.settings.restoreList}
               </Button>
               {askRestore && (
                 <p role="alert" className="flex w-full flex-wrap items-center gap-2 text-sm">
-                  <span className="min-w-0 flex-1 basis-48">This replaces your list of needs and closes this window.</span>
+                  <span className="min-w-0 flex-1 basis-48">{t.settings.restoreText}</span>
                   <Button type="button" variant="outline" size="sm" onClick={() => setAskRestore(false)}>
-                    Cancel
+                    {t.common.cancel}
                   </Button>
                   <Button type="button" variant="destructive" size="sm" disabled={configure.isPending} onClick={() => save({ needs: null })}>
-                    Restore
+                    {t.settings.restore}
                   </Button>
                 </p>
               )}
@@ -263,7 +265,7 @@ export const SettingsDialog = ({ needs: savedNeeds, people: savedPeople, contrac
               onClick={() => setPeople([...people, { key: Math.max(-1, ...people.map((p) => p.key)) + 1, name: '', shared: false, fixed: false }])}
             >
               <Plus />
-              Add person
+              {t.settings.addPerson}
             </Button>
           )}
         </div>

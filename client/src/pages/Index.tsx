@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { ChevronDown, FileText, Loader2, Plus } from 'lucide-react';
+import { t } from '@/i18n';
 import { useContracts } from '@/contexts/ContractsContext';
 import { useContractDialogs } from '@/contexts/ContractDialogsContext';
 import { useContractFilters } from '@/hooks/useContractFilters';
@@ -47,7 +48,7 @@ const Index = () => {
     return (
       <div className="flex min-h-[50vh] items-center justify-center gap-3 text-muted-foreground">
         <Loader2 className="h-5 w-5 animate-spin" />
-        Loading contracts…
+        {t.list.loading}
       </div>
     );
   }
@@ -57,12 +58,12 @@ const Index = () => {
       <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 text-center">
         <FileText className="h-10 w-10 text-muted-foreground" />
         <div>
-          <h1 className="text-lg font-semibold">No contracts yet</h1>
-          <p className="text-sm text-muted-foreground">Add your first contract, or import a backup.</p>
+          <h1 className="text-lg font-semibold">{t.list.emptyTitle}</h1>
+          <p className="text-sm text-muted-foreground">{t.list.emptyText}</p>
         </div>
         <Button onClick={() => openAdd()}>
           <Plus />
-          Add contract
+          {t.common.addContract}
         </Button>
       </div>
     );
@@ -75,13 +76,13 @@ const Index = () => {
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Contracts</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t.list.title}</h1>
         <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
           {[
-            ['Active', contracts.filter((c) => c.status === 'active').length],
-            ['Total', contracts.length],
-            ['Costs per month', spend.map((s) => formatCurrency(s.amount, s.currency)).join(' + ') || '–'],
-            ...(income.length > 0 ? [['Income per month', income.map((s) => formatCurrency(s.amount, s.currency)).join(' + ')]] : []),
+            [t.list.active, contracts.filter((c) => c.status === 'active').length],
+            [t.list.total, contracts.length],
+            [t.list.costs, spend.map((s) => formatCurrency(s.amount, s.currency)).join(' + ') || '–'],
+            ...(income.length > 0 ? [[t.list.income, income.map((s) => formatCurrency(s.amount, s.currency)).join(' + ')]] : []),
           ].map(([label, value]) => (
             <div key={label} className="flex items-baseline gap-1.5">
               <dt className="text-muted-foreground">{label}</dt>
@@ -106,20 +107,18 @@ const Index = () => {
 
       {visible.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed py-14 text-center">
-          <p className="text-muted-foreground">No contracts match these filters.</p>
+          <p className="text-muted-foreground">{t.list.noMatch}</p>
           <Button variant="outline" onClick={clearFilters}>
-            Clear all filters
+            {t.list.clearAllFilters}
           </Button>
         </div>
       ) : (
         <>
           <div className="flex min-h-9 items-center justify-between text-sm text-muted-foreground">
-            <span>
-              {visible.length} {visible.length === 1 ? 'contract' : 'contracts'}
-            </span>
+            <span>{t.list.count(visible.length)}</span>
             {layout === 'list' && groups.length > 1 && (
               <Button variant="ghost" size="sm" onClick={() => setCollapsed(allCollapsed ? [] : groups.map((g) => g.key))}>
-                {allCollapsed ? 'Expand all' : 'Collapse all'}
+                {allCollapsed ? t.list.expandAll : t.list.collapseAll}
               </Button>
             )}
           </div>

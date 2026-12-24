@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { AlertCircle, CloudOff, Copy, ExternalLink, FileText, FileX, Link2, Loader2, RefreshCw, Search, X } from 'lucide-react';
-import type { Contract, DocumentLink, DocumentRole } from '@/types/contract';
+import { t } from '@/i18n';
+import { errorText } from '@/i18n/errors';
+import type { Contract, DocumentRole } from '@/types/contract';
 import type { PaperlessDocument } from '@/services/paperlessApi';
 import type { LinkedDocument } from '@/services/reviewService';
 import { usePaperlessDiscovery, usePaperlessDocuments } from '@/hooks/usePaperlessDocuments';
@@ -11,12 +13,6 @@ import { guessRole } from '@/lib/documentRoles';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/Panel';
 import { RoleSelect } from '@/components/RoleSelect';
-
-const SOURCE_LABELS: Record<DocumentLink['source'], string> = {
-  manual: 'Linked by hand',
-  rule: 'Linked by rule',
-  ai: 'Linked by AI',
-};
 
 const Row = ({ icon, title, meta, children }: { icon: ReactNode; title: ReactNode; meta: string; children?: ReactNode }) => (
   <li className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:gap-3">
@@ -34,7 +30,7 @@ const Row = ({ icon, title, meta, children }: { icon: ReactNode; title: ReactNod
 const DocumentTitle = ({ document }: { document: PaperlessDocument }) => (
   <a href={document.paperlessUrl} target="_blank" rel="noopener noreferrer" className="hover:text-primary hover:underline">
     {document.title}
-    <ExternalLink className="ml-1.5 inline h-3 w-3 text-muted-foreground" aria-label="Opens in Paperless" />
+    <ExternalLink className="ml-1.5 inline h-3 w-3 text-muted-foreground" aria-label={t.common.opensInPaperless} />
   </a>
 );
 
@@ -57,34 +53,34 @@ interface LinkedRowProps {
 
 const LinkedRow = ({ link, busy, onRole, onUnlink }: LinkedRowProps) => {
   const { document, state } = link;
-  const name = document?.title ?? `Document ${link.documentId}`;
-  const source = `${SOURCE_LABELS[link.source]}, ${formatDate(link.linkedAt)}`;
+  const name = document?.title ?? t.common.document(link.documentId);
+  const source = `${t.documents.source[link.source]}, ${formatDate(link.linkedAt)}`;
   const removeButton = (
-    <Button variant="ghost" size="icon" disabled={busy} onClick={onUnlink} aria-label={`Remove link to ${name}`} title="Remove link">
+    <Button variant="ghost" size="icon" disabled={busy} onClick={onUnlink} aria-label={t.documents.removeLinkTo(name)} title={t.documents.removeLink}>
       <X />
     </Button>
   );
 
   if (state === 'missing') {
     return (
-      <Row icon={<FileX className="text-warning" />} title={name} meta="Deleted in Paperless, or not visible to this app.">
+      <Row icon={<FileX className="text-warning" />} title={name} meta={t.documents.deleted}>
         <Button variant="outline" size="sm" disabled={busy} onClick={onUnlink}>
-          Remove link
+          {t.documents.removeLink}
         </Button>
       </Row>
     );
   }
   if (state === 'unknown' || !document) {
     return (
-      <Row icon={<CloudOff />} title={name} meta={`Paperless can't be reached right now. ${source}`}>
-        <RoleSelect value={link.role} onChange={onRole} label={`Role of ${name}`} disabled={busy} />
+      <Row icon={<CloudOff />} title={name} meta={t.documents.unreachable(source)}>
+        <RoleSelect value={link.role} onChange={onRole} label={t.documents.roleOf(name)} disabled={busy} />
         {removeButton}
       </Row>
     );
   }
   return (
     <Row icon={<FileText />} title={<DocumentTitle document={document} />} meta={`${describe(document)} · ${source}`}>
-      <RoleSelect value={link.role} onChange={onRole} label={`Role of ${name}`} disabled={busy} />
+      <RoleSelect value={link.role} onChange={onRole} label={t.documents.roleOf(name)} disabled={busy} />
       {removeButton}
     </Row>
   );
@@ -103,10 +99,10 @@ const FoundRow = ({ document, canLink, busy, onLink }: FoundRowProps) => {
     <Row icon={<FileText />} title={<DocumentTitle document={document} />} meta={describe(document)}>
       {canLink && (
         <>
-          <RoleSelect value={role} onChange={setRole} label={`Role of ${document.title}`} disabled={busy} />
+          <RoleSelect value={role} onChange={setRole} label={t.documents.roleOf(document.title)} disabled={busy} />
           <Button variant="outline" size="sm" disabled={busy} onClick={() => onLink(role)}>
             <Link2 />
-            Link
+            {t.documents.link}
           </Button>
         </>
       )}
@@ -120,7 +116,7 @@ const Problem = ({ text, onRetry }: { text: string; onRetry: () => void }) => (
     <span className="flex-1">{text}</span>
     <Button variant="outline" size="sm" onClick={onRetry}>
       <RefreshCw />
-      Retry
+      {t.common.retry}
     </Button>
   </div>
 );
@@ -146,15 +142,15 @@ export const PaperlessDocuments = ({ contract }: { contract: Contract }) => {
   const copyTag = async () => {
     try {
       await navigator.clipboard.writeText(tag);
-      toast({ title: 'Tag copied', description: tag });
+      toast({ title: t.documents.tagCopied, description: tag });
     } catch {
-      toast({ title: 'Tag not copied', description: `Copy it by hand: ${tag}`, variant: 'destructive' });
+      toast({ title: t.documents.tagNotCopied, description: t.documents.copyByHand(tag), variant: 'destructive' });
     }
   };
 
   return (
     <Panel
-      title="Documents"
+      title={t.documents.title}
       action={
         paperless.isAvailable && (
           <Button
@@ -164,22 +160,22 @@ export const PaperlessDocuments = ({ contract }: { contract: Contract }) => {
             onClick={() => discovery.discover({ contractId: id, name, company, customTag, correspondent })}
           >
             {discovery.isLoading ? <Loader2 className="animate-spin" /> : <Search />}
-            Find related
+            {t.documents.findRelated}
           </Button>
         )
       }
     >
       <div className="space-y-4">
-        {loading && <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" aria-label="Loading documents" />}
+        {loading && <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" aria-label={t.documents.loading} />}
 
         {!loading && paperless.isConfigured && !paperless.isAvailable && (
-          <Problem text="Paperless can't be reached." onRetry={() => void paperless.refetchStatus()} />
+          <Problem text={t.documents.offline} onRetry={() => void paperless.refetchStatus()} />
         )}
-        {!loading && paperless.documentsError && <Problem text="Tagged documents could not be loaded." onRetry={() => void paperless.refetch()} />}
-        {!loading && stored.error && <Problem text="Linked documents could not be loaded." onRetry={() => void stored.refetch()} />}
+        {!loading && paperless.documentsError && <Problem text={t.documents.taggedFailed} onRetry={() => void paperless.refetch()} />}
+        {!loading && stored.error && <Problem text={t.documents.linkedFailed} onRetry={() => void stored.refetch()} />}
 
         {stored.links.length > 0 && (
-          <Group title="Linked">
+          <Group title={t.documents.linked}>
             {stored.links.map((l) => (
               <LinkedRow
                 key={l.documentId}
@@ -193,7 +189,7 @@ export const PaperlessDocuments = ({ contract }: { contract: Contract }) => {
         )}
 
         {byTag.length > 0 && (
-          <Group title={shownCorrespondent ? 'Found by tag or correspondent' : 'Found by tag'}>
+          <Group title={shownCorrespondent ? t.documents.byTagOrCorrespondent : t.documents.byTag}>
             {byTag.map((d) => (
               <FoundRow key={d.id} document={d} canLink={stored.available} busy={busy} onLink={link(d)} />
             ))}
@@ -201,31 +197,31 @@ export const PaperlessDocuments = ({ contract }: { contract: Contract }) => {
         )}
 
         {!loading && paperless.isAvailable && !paperless.documentsError && stored.links.length + byTag.length === 0 && (
-          <p className="text-sm text-muted-foreground">No documents yet. Search Paperless, or add the tag below to a document there.</p>
+          <p className="text-sm text-muted-foreground">{t.documents.none}</p>
         )}
 
         {discovery.error && (
           <p role="alert" className="text-sm text-destructive">
-            Search failed: {discovery.error.message}
+            {t.documents.searchFailed(errorText(discovery.error))}
           </p>
         )}
         {discovered.length > 0 && (
-          <Group title="May be related">
+          <Group title={t.documents.related}>
             {discovered.map((d) => (
               <FoundRow key={d.id} document={d} canLink={stored.available} busy={busy} onLink={link(d)} />
             ))}
           </Group>
         )}
         {discovery.hasRun && !discovery.isLoading && !discovery.error && discovered.length === 0 && (
-          <p className="text-sm text-muted-foreground">No other related documents found.</p>
+          <p className="text-sm text-muted-foreground">{t.documents.noRelated}</p>
         )}
 
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
-          Paperless tag
+          {t.fields.paperlessTag}
           <button
             type="button"
             onClick={() => void copyTag()}
-            title="Copy tag"
+            title={t.documents.copyTag}
             className="inline-flex items-center gap-1.5 rounded bg-muted px-2 py-1 font-mono text-foreground hover:bg-accent"
           >
             {tag}
@@ -233,7 +229,7 @@ export const PaperlessDocuments = ({ contract }: { contract: Contract }) => {
           </button>
           {shownCorrespondent && (
             <>
-              Correspondent <span className="text-foreground">{shownCorrespondent}</span>
+              {t.documents.correspondent} <span className="text-foreground">{shownCorrespondent}</span>
             </>
           )}
         </p>

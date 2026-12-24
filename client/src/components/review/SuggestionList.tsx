@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { t } from '@/i18n';
 import type { Contract } from '@/types/contract';
 import type { Suggestion } from '@/services/reviewService';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -46,9 +47,8 @@ export const SuggestionList = ({ suggestions, contracts, renderCard }: Suggestio
   }, [isWide, suggestions, index]);
 
   const describe = (s: Suggestion) => {
-    if (s.kind === 'new-contract') return 'New contract';
-    if (s.kind === 'unrelated') return 'Not a contract document';
-    return contracts.find((c) => c.id === s.contractId)?.name ?? 'Unknown contract';
+    if (s.kind !== 'link') return t.suggestion.kinds[s.kind];
+    return contracts.find((c) => c.id === s.contractId)?.name ?? t.suggestion.unknownContract;
   };
 
   const visible = suggestions.slice(0, isWide ? Math.max(limit, index + 1) : limit);

@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { t } from '@/i18n';
 import type { Contract } from '@/types/contract';
 import type { Overview } from '@/services/overviewService';
 import { getCategoryDisplayName } from '@/config/categories';
 import { formatCurrency } from '@/lib/currencyFormatter';
 import { listLink } from '@/lib/overview';
-import { plural } from '@/lib/matching';
 import { Panel } from '@/components/Panel';
 import { Choice, ContractLinks, Disclosure } from './Parts';
 
@@ -27,17 +27,17 @@ export const MoneySection = ({ money, contracts, assumedIncome, onConfirm }: Mon
   const hasIncome = rows.some((row) => row.income > 0);
 
   return (
-    <Panel title="Money per month">
+    <Panel title={t.moneySection.title}>
       <div className="space-y-4">
-        {money.totals.length === 0 && <p className="text-sm text-muted-foreground">No active contract has an amount yet.</p>}
+        {money.totals.length === 0 && <p className="text-sm text-muted-foreground">{t.moneySection.noAmounts}</p>}
         {money.totals.map(({ currency, expenses, income, net }) => (
           <dl key={currency} className="grid grid-cols-3 gap-3 text-sm">
             {[
-              ['Expenses', formatCurrency(expenses, currency)],
+              [t.money.expenses, formatCurrency(expenses, currency)],
               ...(income > 0
                 ? [
-                    ['Income', formatCurrency(income, currency)],
-                    ['Net', `${net < 0 ? '−' : net > 0 ? '+' : ''}${formatCurrency(Math.abs(net), currency)}`],
+                    [t.money.income, formatCurrency(income, currency)],
+                    [t.moneySection.net, `${net < 0 ? '−' : net > 0 ? '+' : ''}${formatCurrency(Math.abs(net), currency)}`],
                   ]
                 : []),
             ].map(([label, value]) => (
@@ -52,23 +52,23 @@ export const MoneySection = ({ money, contracts, assumedIncome, onConfirm }: Mon
         {rows.length > 0 && (
           <div className="space-y-2">
             <Choice
-              label="Split by"
+              label={t.moneySection.splitBy}
               value={by}
               onChange={(next) => {
                 setBy(next);
                 setShowAll(false);
               }}
               options={[
-                { value: 'category', label: 'By category' },
-                { value: 'person', label: 'By person' },
+                { value: 'category', label: t.moneySection.byCategory },
+                { value: 'person', label: t.moneySection.byPerson },
               ]}
             />
             <table className="w-full text-sm">
               <thead className="text-xs text-muted-foreground">
                 <tr>
-                  <th className="py-1 text-left font-normal">{by === 'category' ? 'Category' : 'Person'}</th>
-                  <th className="py-1 text-right font-normal">Expenses</th>
-                  {hasIncome && <th className="py-1 pl-3 text-right font-normal">Income</th>}
+                  <th className="py-1 text-left font-normal">{by === 'category' ? t.fields.category : t.fields.person}</th>
+                  <th className="py-1 text-right font-normal">{t.money.expenses}</th>
+                  {hasIncome && <th className="py-1 pl-3 text-right font-normal">{t.money.income}</th>}
                 </tr>
               </thead>
               <tbody className="divide-y border-t">
@@ -83,7 +83,7 @@ export const MoneySection = ({ money, contracts, assumedIncome, onConfirm }: Mon
                           {by === 'category' ? getCategoryDisplayName(row.name) : row.name}
                         </Link>
                       ) : (
-                        <span className="text-muted-foreground">No person</span>
+                        <span className="text-muted-foreground">{t.moneySection.noPerson}</span>
                       )}
                     </td>
                     <td className="py-2 text-right tabular-nums">{row.expenses > 0 ? formatCurrency(row.expenses, row.currency) : '–'}</td>
@@ -96,7 +96,7 @@ export const MoneySection = ({ money, contracts, assumedIncome, onConfirm }: Mon
             </table>
             {rows.length > PREVIEW && (
               <button type="button" className="min-h-9 text-sm font-medium text-primary hover:underline" onClick={() => setShowAll(!showAll)}>
-                {showAll ? 'Show fewer' : `Show all ${rows.length}`}
+                {showAll ? t.common.showFewer : t.common.showAll(rows.length)}
               </button>
             )}
           </div>
@@ -105,18 +105,18 @@ export const MoneySection = ({ money, contracts, assumedIncome, onConfirm }: Mon
         <div className="space-y-1 border-t pt-2">
           {assumedIncome > 0 && (
             <p className="py-1 text-sm text-muted-foreground">
-              {plural(assumedIncome, 'contract')} {assumedIncome === 1 ? 'counts' : 'count'} as income only because the AI suggests it.{' '}
+              {t.moneySection.assumedIncome(assumedIncome)}{' '}
               <button type="button" className="font-medium text-primary hover:underline" onClick={onConfirm}>
-                Confirm
+                {t.moneySection.confirm}
               </button>
             </p>
           )}
           {money.withoutAmount.length > 0 && (
-            <Disclosure title={`${plural(money.withoutAmount.length, 'active contract')} without an amount, not counted here`}>
+            <Disclosure title={t.moneySection.withoutAmount(money.withoutAmount.length)}>
               <ContractLinks ids={money.withoutAmount} contracts={contracts} />
             </Disclosure>
           )}
-          <p className="text-xs text-muted-foreground">All active contracts, including drafts. Yearly and one-time amounts are spread over 12 months.</p>
+          <p className="text-xs text-muted-foreground">{t.moneySection.hint}</p>
         </div>
       </div>
     </Panel>

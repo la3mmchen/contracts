@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { t } from '@/i18n';
 import { Contract } from '@/types/contract';
 import { useContracts } from '@/contexts/ContractsContext';
 import { ContractForm } from '@/components/ContractForm';
@@ -32,15 +33,13 @@ interface ContractDialogsValue {
 
 const ContractDialogsContext = createContext<ContractDialogsValue | null>(null);
 
-const TITLES: Record<FormMode, string> = { add: 'Add contract', edit: 'Edit contract', copy: 'Copy contract' };
-
 const toCopy = (contract: Contract): Partial<Contract> => ({
   ...contract,
   id: undefined,
   documents: undefined,
   terms: undefined, // The term belongs to the old contract
   contractId: `${contract.contractId}-copy`,
-  name: `${contract.name} (Copy)`,
+  name: t.form.copyName(contract.name),
   reference: contract.reference ? `${contract.reference}-copy` : undefined,
   startDate: new Date().toISOString().split('T')[0],
   status: 'active',
@@ -109,13 +108,13 @@ export const ContractDialogsProvider = ({ children }: { children: ReactNode }) =
       <Dialog open={!!form} onOpenChange={(next) => !next && requestClose()}>
         <DialogContent className="flex h-dvh max-h-dvh w-full max-w-3xl flex-col gap-0 p-0 sm:h-auto sm:max-h-[90vh]">
           <div className="border-b px-4 py-3 pr-12 sm:px-6">
-            <DialogTitle>{form && TITLES[form.mode]}</DialogTitle>
-            <DialogDescription className="sr-only">Contract fields</DialogDescription>
+            <DialogTitle>{form && t.form.titles[form.mode]}</DialogTitle>
+            <DialogDescription className="sr-only">{t.form.fields}</DialogDescription>
           </div>
           {form && (
             <ContractForm
               initial={form.initial}
-              submitLabel={form.mode === 'edit' ? 'Save changes' : form.mode === 'copy' ? 'Create copy' : undefined}
+              submitLabel={form.mode === 'edit' ? t.form.saveChanges : form.mode === 'copy' ? t.form.createCopy : undefined}
               existingContracts={contracts}
               onSubmit={handleSubmit}
               onCancel={requestClose}
@@ -130,16 +129,16 @@ export const ContractDialogsProvider = ({ children }: { children: ReactNode }) =
       <AlertDialog open={askDiscard} onOpenChange={setAskDiscard}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Discard your changes?</AlertDialogTitle>
-            <AlertDialogDescription>What you entered in this form has not been saved.</AlertDialogDescription>
+            <AlertDialogTitle>{t.form.discardTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{t.form.discardText}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogCancel>{t.form.keepEditing}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => setForm(null)}
             >
-              Discard changes
+              {t.form.discardChanges}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -148,16 +147,16 @@ export const ContractDialogsProvider = ({ children }: { children: ReactNode }) =
       <AlertDialog open={!!toDelete} onOpenChange={(next) => !next && setToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete “{toDelete?.contract.name}”?</AlertDialogTitle>
-            <AlertDialogDescription>This cannot be undone.</AlertDialogDescription>
+            <AlertDialogTitle>{toDelete && t.form.deleteTitle(toDelete.contract.name)}</AlertDialogTitle>
+            <AlertDialogDescription>{t.form.deleteText}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={handleDelete}
             >
-              Delete contract
+              {t.form.deleteContract}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

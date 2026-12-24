@@ -1,4 +1,5 @@
 import { differenceInCalendarDays, format, isValid, parseISO } from 'date-fns';
+import { dateLocale, t } from '@/i18n';
 
 const parse = (value?: string | null): Date | null => {
   if (!value) return null;
@@ -8,12 +9,12 @@ const parse = (value?: string | null): Date | null => {
 
 export const formatDate = (value?: string | null, fallback = '–'): string => {
   const date = parse(value);
-  return date ? format(date, 'd MMM yyyy') : fallback;
+  return date ? format(date, t.formats.date, { locale: dateLocale }) : fallback;
 };
 
 export const formatDateTime = (value?: string | null, fallback = '–'): string => {
   const date = parse(value);
-  return date ? format(date, 'd MMM yyyy, HH:mm') : fallback;
+  return date ? format(date, t.formats.dateTime, { locale: dateLocale }) : fallback;
 };
 
 /** Whole days from today until the date; negative when it has passed. */
@@ -23,10 +24,10 @@ export const daysUntil = (value?: string | null): number | null => {
 };
 
 export const describeDaysUntil = (days: number): string => {
-  if (days === 0) return 'today';
-  if (days === 1) return 'tomorrow';
-  if (days > 1) return `in ${days} days`;
-  return days === -1 ? 'yesterday' : `${-days} days ago`;
+  if (days === 0) return t.dates.today;
+  if (days === 1) return t.dates.tomorrow;
+  if (days > 1) return t.dates.inDays(days);
+  return days === -1 ? t.dates.yesterday : t.dates.daysAgo(-days);
 };
 
 export type Freshness = 'fresh' | 'old' | 'stale';

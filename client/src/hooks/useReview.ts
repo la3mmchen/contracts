@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { t } from '@/i18n';
+import { errorText } from '@/i18n/errors';
 import { toast } from '@/hooks/use-toast';
 import { MATCHER_STATUS_KEY, resultMarker, retryUnlessAnswered, useMatcherStatus } from '@/hooks/useMatcher';
 import { explainRefusal } from '@/lib/matching';
@@ -10,7 +12,7 @@ import type { DocumentRole } from '@/types/contract';
 
 const NONE: Suggestion[] = [];
 
-const showError = (title: string) => (error: Error) => toast({ title, description: error.message, variant: 'destructive' });
+const showError = (title: string) => (error: Error) => toast({ title, description: errorText(error), variant: 'destructive' });
 
 const OPEN_KEY = ['review', 'suggestions', 'open'];
 
@@ -111,11 +113,11 @@ export const useSuggestionActions = () => {
     void queryClient.invalidateQueries({ queryKey: ['review'] });
     if (error instanceof ApiError && error.status === 404) {
       toast({
-        title: 'This suggestion was replaced',
-        description: 'The document was processed again in the meantime. Nothing was changed, and the list has been reloaded.',
+        title: t.review.replaced,
+        description: t.review.replacedText,
       });
     } else if (error instanceof ApiError && error.status === 409) {
-      toast({ title, description: `${explainRefusal(error.message)} The list has been reloaded.` });
+      toast({ title, description: t.review.reloaded(explainRefusal(error.message)) });
     } else {
       showError(title)(error);
     }
@@ -123,7 +125,7 @@ export const useSuggestionActions = () => {
   const accept = useMutation({
     mutationFn: ({ id, options }: { id: string; options?: AcceptOptions }) => reviewService.acceptSuggestion(id, options),
     onSuccess: (_, { id }) => remove([id]),
-    onError: onError('Suggestion not accepted'),
+    onError: onError(t.review.notAccepted),
   });
   const acceptMany = useMutation({
     mutationFn: (ids: string[]) => reviewService.acceptSuggestions(ids),
@@ -131,18 +133,18 @@ export const useSuggestionActions = () => {
       await remove(accepted);
       if (skipped.length > 0) void queryClient.invalidateQueries({ queryKey: OPEN_KEY });
     },
-    onError: onError('Links not accepted'),
+    onError: onError(t.review.linksNotAccepted),
   });
   const reject = useMutation({
     mutationFn: (id: string) => reviewService.rejectSuggestion(id),
     onSuccess: (_, id) => remove([id]),
-    onError: onError('Suggestion not rejected'),
+    onError: onError(t.review.notRejected),
   });
   const reopen = useMutation({
     mutationFn: (id: string) => reviewService.reopenSuggestion(id),
     onSuccess: (suggestion) =>
       updateOpen((list) => [...list.filter((s) => s.id !== suggestion.id), suggestion].sort(newestFirst)),
-    onError: onError('Suggestion not reopened'),
+    onError: onError(t.review.notReopened),
   });
   const isPending = accept.isPending || acceptMany.isPending || reject.isPending || reopen.isPending;
   return { accept, acceptMany, reject, reopen, isPending };
@@ -158,18 +160,18 @@ export const useDocumentLinks = (contractId: string) => {
     mutationFn: ({ document, role }: { document: PaperlessDocument; role: DocumentRole }) =>
       reviewService.linkDocument(contractId, document, role),
     onSuccess,
-    onError: showError('Document not linked'),
+    onError: showError(t.documents.notLinked),
   });
   const setRole = useMutation({
     mutationFn: ({ documentId, role }: { documentId: number; role: DocumentRole }) =>
       reviewService.setRole(contractId, documentId, role),
     onSuccess,
-    onError: showError('Role not changed'),
+    onError: showError(t.documents.roleNotChanged),
   });
   const unlink = useMutation({
     mutationFn: (documentId: number) => reviewService.unlinkDocument(contractId, documentId),
     onSuccess,
-    onError: showError('Link not removed'),
+    onError: showError(t.documents.linkNotRemoved),
   });
 
   return {

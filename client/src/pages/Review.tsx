@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, FileSearch, Inbox, Loader2, MoreHorizontal, Play, RefreshCw, Tags } from 'lucide-react';
+import { formatNumber, t } from '@/i18n';
+import { errorText } from '@/i18n/errors';
 import type { DocumentRole } from '@/types/contract';
 import type { AcceptOptions, Suggestion } from '@/services/reviewService';
 import type { MatcherStatus, RunRequest } from '@/services/matcherService';
@@ -10,7 +12,7 @@ import { useFinderStatus } from '@/hooks/useFinder';
 import { useMatcherRuns, useMatcherStatus } from '@/hooks/useMatcher';
 import { useSuggestionActions, useSuggestions } from '@/hooks/useReview';
 import { toast } from '@/hooks/use-toast';
-import { documentTitle, explainRefusal, plural } from '@/lib/matching';
+import { documentTitle, explainRefusal } from '@/lib/matching';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -47,17 +49,15 @@ const Empty = ({ title, text }: { title: string; text: string }) => (
 
 /** An empty inbox is only good news if the matcher works and has run. */
 const describeEmpty = (status: MatcherStatus | null | undefined, statusError: boolean): { title: string; text: string } => {
-  const title = 'No open suggestions';
-  if (!status || statusError) return { title, text: 'The matcher status is unknown, so documents may be missing here.' };
-  if (!status.configured) return { title, text: 'The matcher is off, so nothing new will appear here.' };
-  if (status.error) return { title, text: 'The matcher has a problem, so documents may be missing here. See above.' };
-  if (status.running) return { title, text: 'The matcher is working. Results will appear here.' };
-  if (status.counts.failed > 0) return { title, text: `${plural(status.counts.failed, 'document')} could not be matched. See above.` };
-  if (!status.lastRun) return { title, text: 'The matcher has not run yet. Start with the backlog from the menu above.' };
-  return {
-    title: 'All done',
-    text: status.automatic ? 'New suggestions appear here when documents arrive in Paperless.' : 'New documents are not matched automatically.',
-  };
+  const { empty } = t.review;
+  const { title } = empty;
+  if (!status || statusError) return { title, text: empty.unknown };
+  if (!status.configured) return { title, text: empty.off };
+  if (status.error) return { title, text: empty.problem };
+  if (status.running) return { title, text: empty.running };
+  if (status.counts.failed > 0) return { title, text: empty.failed(status.counts.failed) };
+  if (!status.lastRun) return { title, text: empty.neverRun };
+  return { title: empty.done, text: status.automatic ? empty.automatic : empty.notAutomatic };
 };
 
 const Review = () => {
@@ -90,9 +90,9 @@ const Review = () => {
     waitingSince.current = null;
     void refetch();
     if (finished.error || finished.failed > 0) {
-      toast({ title: 'Reprocessing failed', description: finished.error ?? 'See the reason at the top of the page.', variant: 'destructive' });
+      toast({ title: t.review.reprocessFailed, description: errorText(finished.error) || t.review.reprocessFailedText, variant: 'destructive' });
     } else {
-      toast({ title: 'Reprocessed', description: `${plural(finished.done, 'document')} matched again.` });
+      toast({ title: t.review.reprocessed, description: t.review.reprocessedText(finished.done) });
     }
   }, [finished, refetch]);
   const loadIntoEmpty = hasNew && suggestions.length === 0 && !error;
@@ -121,8 +121,8 @@ const Review = () => {
         onError: (problem) => {
           if (!created) return;
           toast({
-            title: 'Contract created, document not linked',
-            description: `${problem.message}. Link the document from the page of the new contract.`,
+            title: t.review.createdNotLinked,
+            description: t.review.createdNotLinkedText(errorText(problem)),
             variant: 'destructive',
           });
         },
@@ -132,12 +132,12 @@ const Review = () => {
     reject.mutate(s.id, {
       onSuccess: () =>
         toast({
-          title: 'Suggestion rejected',
+          title: t.review.rejected,
           description: documentTitle(s),
           duration: 10000,
           action: (
-            <ToastAction altText="Undo reject" onClick={() => reopen.mutate(s.id)}>
-              Undo
+            <ToastAction altText={t.review.undoReject} onClick={() => reopen.mutate(s.id)}>
+              {t.common.undo}
             </ToastAction>
           ),
         }),
@@ -155,8 +155,8 @@ const Review = () => {
       onSuccess: (result) => {
         setGroup(result.skipped.map(({ id, reason }) => ({ title: titles.get(id) ?? id, reason: explainRefusal(reason) })));
         toast({
-          title: `${plural(result.accepted.length, 'document')} linked`,
-          description: result.skipped.length > 0 ? `${result.skipped.length} skipped, see the reasons in the group.` : undefined,
+          title: t.review.linked(result.accepted.length),
+          description: result.skipped.length > 0 ? t.review.skippedText(result.skipped.length) : undefined,
         });
       },
     });
@@ -181,11 +181,11 @@ const Review = () => {
   const open: Record<OpenView, Suggestion[]> = { check: [], links: [], new: [] };
   for (const s of suggestions) open[s.check ? 'check' : s.kind === 'link' ? 'links' : 'new'].push(s);
   const tabs: { view: View; label: string; count: number }[] = [
-    { view: 'check', label: 'To check', count: open.check.length },
-    { view: 'links', label: 'By contract', count: open.links.length },
-    { view: 'new', label: 'New contracts', count: open.new.length },
-    { view: 'rejected', label: 'Rejected', count: status?.counts.rejected ?? 0 },
-    { view: 'unrelated', label: 'Unrelated', count: status?.counts.unrelated ?? 0 },
+    { view: 'check', label: t.review.tabs.check, count: open.check.length },
+    { view: 'links', label: t.review.tabs.links, count: open.links.length },
+    { view: 'new', label: t.review.tabs.new, count: open.new.length },
+    { view: 'rejected', label: t.review.tabs.rejected, count: status?.counts.rejected ?? 0 },
+    { view: 'unrelated', label: t.review.tabs.unrelated, count: status?.counts.unrelated ?? 0 },
   ];
   // Flagged ones come first. When a list is finished, go on with the next one.
   const isDecided = chosen === 'rejected' || chosen === 'unrelated';
@@ -199,7 +199,7 @@ const Review = () => {
     content = (
       <div className="flex min-h-[40vh] items-center justify-center gap-3 text-muted-foreground">
         <Loader2 className="h-5 w-5 animate-spin" />
-        Loading suggestions…
+        {t.review.loading}
       </div>
     );
   } else if (error) {
@@ -207,19 +207,19 @@ const Review = () => {
       <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm">
         <AlertCircle className="h-4 w-4 shrink-0 text-destructive" />
         <span className="min-w-0 flex-1">
-          <span className="font-medium">Suggestions could not be loaded.</span> {error.message}
+          <span className="font-medium">{t.review.loadFailed}</span> {errorText(error)}
         </span>
         <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
-          Retry
+          {t.common.retry}
         </Button>
       </div>
     );
   } else if (!available) {
-    content = <Empty title="Not available yet" text="This server does not suggest document matches yet." />;
+    content = <Empty title={t.review.notAvailable} text={t.review.notAvailableText} />;
   } else {
     content = (
       <>
-        <div role="group" aria-label="Show" className="-mx-4 flex [scrollbar-width:none] gap-1 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
+        <div role="group" aria-label={t.common.show} className="-mx-4 flex [scrollbar-width:none] gap-1 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
           {tabs.map((tab) => (
             <button
               key={tab.view}
@@ -232,18 +232,18 @@ const Review = () => {
                 tab.view === view && 'bg-primary/10 text-primary hover:bg-primary/10',
               )}
             >
-              {tab.label} <span className="tabular-nums">{tab.count.toLocaleString('en')}</span>
+              {tab.label} <span className="tabular-nums">{formatNumber(tab.count)}</span>
             </button>
           ))}
         </div>
         {view === undefined && <Empty {...describeEmpty(status, !!matcher.error)} />}
         {view === 'new' && finder.data && (
           <p className="text-sm text-muted-foreground">
-            Single documents without a contract. For a list grouped by provider, see{' '}
+            {t.review.newHintBefore}{' '}
             <Link to="/missing-contracts" className="text-primary underline">
-              Missing contracts
+              {t.review.newHintLink}
             </Link>
-            .
+            {t.review.newHintAfter}
           </p>
         )}
         {(view === 'check' || view === 'new') && (
@@ -284,11 +284,11 @@ const Review = () => {
       <InboxSwitch />
       <header className="flex items-start justify-between gap-3 md:!mt-0">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Review</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t.review.title}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {available && suggestions.length > 0
-              ? `${suggestions.length.toLocaleString('en')} open. Nothing changes until you accept.`
-              : 'Suggested matches between documents and contracts.'}
+              ? t.review.introOpen(suggestions.length)
+              : t.review.intro}
           </p>
         </div>
         {status && (
@@ -296,30 +296,30 @@ const Review = () => {
             <DropdownMenuTrigger asChild>
               <Button variant="outline" className="shrink-0">
                 <MoreHorizontal />
-                Matcher
+                {t.matcher.title}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem disabled={!canRun} onSelect={() => setDialog({ type: 'run', scope: 'backlog' })}>
                 <Play className="mr-2 h-4 w-4" />
-                Match the backlog…
+                {t.review.menu.backlog}
               </DropdownMenuItem>
               <DropdownMenuItem disabled={!canRun} onSelect={() => setDialog({ type: 'run', scope: 'outdated' })}>
                 <RefreshCw className="mr-2 h-4 w-4" />
-                Reprocess outdated results…
+                {t.review.menu.outdated}
               </DropdownMenuItem>
               <DropdownMenuItem disabled={!canRun} onSelect={() => setDialog({ type: 'contract' })}>
                 <RefreshCw className="mr-2 h-4 w-4" />
-                Reprocess a contract…
+                {t.review.menu.contract}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setDialog({ type: 'find' })}>
                 <FileSearch className="mr-2 h-4 w-4" />
-                Find a document…
+                {t.review.menu.find}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setDialog({ type: 'tags' })}>
                 <Tags className="mr-2 h-4 w-4" />
-                Import contract tags…
+                {t.review.menu.tags}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -330,9 +330,9 @@ const Review = () => {
 
       {hasNew && suggestions.length > 0 && !error && (
         <div role="status" className="flex items-center gap-3 rounded-lg border border-info/25 bg-info/10 px-4 py-2 text-sm">
-          <span className="flex-1">The matcher has new results.</span>
+          <span className="flex-1">{t.review.hasNew}</span>
           <Button variant="outline" size="sm" onClick={loadNew}>
-            Load them
+            {t.common.loadThem}
           </Button>
         </div>
       )}
@@ -342,7 +342,7 @@ const Review = () => {
       {dialog?.type === 'run' && (
         <ConfirmRunDialog
           scope={dialog.scope}
-          model={status?.model ?? 'an unknown model'}
+          model={status?.model ?? t.review.unknownModel}
           onConfirm={() => start({ scope: dialog.scope })}
           onClose={() => setDialog(null)}
         />

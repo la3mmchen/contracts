@@ -1,36 +1,25 @@
-import type { RunScope } from '@/services/matcherService';
+import { t } from '@/i18n';
+import { errorText } from '@/i18n/errors';
 import type { Suggestion } from '@/services/reviewService';
 
-export const documentTitle = (s: Pick<Suggestion, 'document' | 'documentId'>) => s.document?.title ?? `Document ${s.documentId}`;
+export const documentTitle = (s: Pick<Suggestion, 'document' | 'documentId'>) => s.document?.title ?? t.common.document(s.documentId);
 
 /** What the match is based on. The model's own confidence says nothing, so it is not used. */
 export const getEvidence = (s: Pick<Suggestion, 'source' | 'check'>): { label: string; hint: string; tone: 'success' | 'neutral' | 'warning' } => {
-  if (s.check) return { label: CHECK_LABELS[s.check], hint: 'You have to decide this one yourself', tone: 'warning' };
-  if (s.source === 'rule') {
-    return { label: 'Number + AI', hint: 'A contract or customer number was found, and the AI agrees', tone: 'success' };
-  }
-  return { label: 'AI only', hint: 'No contract or customer number was found. Look at the reason.', tone: 'neutral' };
-};
-
-const CHECK_LABELS: Record<NonNullable<Suggestion['check']>, string> = {
-  'number-and-ai-disagree': 'Number and AI disagree',
-  'two-contracts-possible': 'Two contracts possible',
-  'differs-from-link': 'Differs from your link',
+  if (s.check) return { label: t.suggestion.checks[s.check], hint: t.suggestion.checkHint, tone: 'warning' };
+  if (s.source === 'rule') return { label: t.suggestion.byRule, hint: t.suggestion.byRuleHint, tone: 'success' };
+  return { label: t.suggestion.byAi, hint: t.suggestion.byAiHint, tone: 'neutral' };
 };
 
 export const explainCheck = (s: Suggestion): string | null => {
+  const { explain } = t.suggestion;
   switch (s.check) {
     case 'number-and-ai-disagree':
-      return s.alternativeContractId
-        ? 'A number in the document belongs to one contract, but the AI picked another one.'
-        : 'A number in the document belongs to this contract, but the AI does not think the document does.';
+      return s.alternativeContractId ? explain.disagreeOther : explain.disagreeNone;
     case 'two-contracts-possible':
-      return 'Two contracts fit, and nothing in the document decides between them.';
+      return explain.two;
     case 'differs-from-link':
-      if (s.kind === 'unrelated') {
-        return 'You linked this document, but the matcher now says it has nothing to do with a contract. Your link stays, whatever you choose here.';
-      }
-      return 'This document is already linked, but the matcher now says something else. Your link stays. Accepting adds another link, so remove the old one on its contract page if it was wrong.';
+      return s.kind === 'unrelated' ? explain.differsUnrelated : explain.differs;
     default:
       return null;
   }
@@ -38,26 +27,24 @@ export const explainCheck = (s: Suggestion): string | null => {
 
 /** The server's reason for leaving something out, in words that fit the page. */
 export const explainRefusal = (message: string): string => {
-  if (message.startsWith('Suggestion not found')) return 'Replaced by a newer result.';
-  if (message === 'Suggestion is accepted') return 'Already accepted.';
-  if (message === 'Suggestion is rejected') return 'Already rejected.';
-  if (message === 'Needs to be checked individually') return 'Has to be checked on its own.';
-  return /[.!?]$/.test(message) ? message : `${message}.`;
+  const { refusals } = t.suggestion;
+  if (message.startsWith('Suggestion not found')) return refusals.replaced;
+  if (message === 'Suggestion is accepted') return refusals.accepted;
+  if (message === 'Suggestion is rejected') return refusals.rejected;
+  if (message === 'Needs to be checked individually') return refusals.individually;
+  const text = errorText(message);
+  return /[.!?]$/.test(text) ? text : `${text}.`;
 };
 
-export const SCOPE_LABELS: Record<RunScope, string> = {
-  new: 'New documents',
-  backlog: 'Backlog',
-  failed: 'Failed documents',
-  outdated: 'Outdated results',
-  contract: 'One contract',
-  document: 'One document',
+/** How a run ended. */
+export const getRunEnd = (run: { error?: string | null; done: number; total: number }): 'failed' | 'stopped' | 'empty' | 'finished' => {
+  if (run.error) return 'failed';
+  if (run.done < run.total) return 'stopped';
+  return run.total === 0 ? 'empty' : 'finished';
 };
 
 export const formatCost = (usd: number | null): string => {
-  if (usd === null) return 'cost unknown';
-  if (usd === 0) return '$0';
-  return usd < 0.01 ? 'under $0.01' : `about $${usd.toFixed(2)}`;
+  if (usd === null) return t.runs.costUnknown;
+  if (usd === 0) return t.runs.noCost;
+  return usd < 0.01 ? t.runs.underACent : t.runs.cost(usd);
 };
-
-export const plural = (count: number, one: string, many = `${one}s`) => `${count.toLocaleString('en')} ${count === 1 ? one : many}`;

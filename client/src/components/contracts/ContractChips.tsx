@@ -1,4 +1,5 @@
 import { AlertTriangle, Clock, FileText, TrendingUp } from 'lucide-react';
+import { t } from '@/i18n';
 import { Contract, ContractFilters } from '@/types/contract';
 import { Chip, StatusChip } from '@/components/Chip';
 import { getCategoryDisplayName } from '@/config/categories';
@@ -14,27 +15,27 @@ export const ContractFlags = ({ contract, onFilter }: { contract: Contract; onFi
     <>
       {contract.status !== 'active' && <StatusChip status={contract.status} onClick={() => onFilter('status', contract.status)} />}
       {contract.draft && (
-        <Chip tone="info" onClick={() => onFilter('draft', true)} title="Filter by drafts">
+        <Chip tone="info" onClick={() => onFilter('draft', true)} title={t.chips.byDrafts}>
           <FileText />
-          Draft
+          {t.fields.draft}
         </Chip>
       )}
       {contract.needsMoreInfo && (
-        <Chip tone="warning" onClick={() => onFilter('needsMoreInfo', true)} title="Filter by missing information">
+        <Chip tone="warning" onClick={() => onFilter('needsMoreInfo', true)} title={t.chips.byMissingInfo}>
           <AlertTriangle />
-          Needs info
+          {t.chips.needsInfo}
         </Chip>
       )}
       {contract.optimizable && (
-        <Chip onClick={() => onFilter('optimizable', true)} title="Filter by contracts to optimize">
+        <Chip onClick={() => onFilter('optimizable', true)} title={t.chips.byOptimize}>
           <TrendingUp />
-          Optimize
+          {t.chips.optimize}
         </Chip>
       )}
       {freshness !== 'fresh' && (
-        <Chip title={freshness === 'stale' ? 'Not checked for more than 6 months' : 'Not checked for more than 3 months'}>
+        <Chip title={freshness === 'stale' ? t.chips.staleHint : t.chips.oldHint}>
           <Clock />
-          {freshness === 'stale' ? 'Stale' : 'Old'}
+          {freshness === 'stale' ? t.chips.stale : t.chips.old}
         </Chip>
       )}
     </>
@@ -47,7 +48,7 @@ export const CategoryChip = ({ contract, onFilter }: { contract: Contract; onFil
     <Chip
       tone={valid ? 'neutral' : 'danger'}
       onClick={() => onFilter('category', contract.category)}
-      title={valid ? 'Filter by category' : 'This category no longer exists'}
+      title={valid ? t.chips.byCategory : t.chips.goneCategory}
     >
       {getCategoryDisplayName(contract.category)}
     </Chip>

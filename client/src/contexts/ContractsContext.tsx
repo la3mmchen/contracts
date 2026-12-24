@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { t } from '@/i18n';
 import { Contract } from '@/types/contract';
 import { smartApi } from '@/services/smartApi';
 import { toast } from '@/hooks/use-toast';
@@ -67,8 +68,8 @@ export const ContractsProvider = ({ children }: { children: ReactNode }) => {
     } catch (error) {
       console.error('Error loading contracts:', error);
       toast({
-        title: "Error loading contracts",
-        description: "There was an issue loading your contracts from the server.",
+        title: t.contractToasts.loadFailed,
+        description: t.contractToasts.loadFailedText,
         variant: "destructive",
       });
     } finally {
@@ -89,14 +90,14 @@ export const ContractsProvider = ({ children }: { children: ReactNode }) => {
         // New contract was created
         setContracts(prev => [...prev, result.contract]);
         toast({
-          title: "Contract added",
-          description: `${contract.name} has been added successfully.`,
+          title: t.contractToasts.added,
+          description: t.contractToasts.addedText(contract.name),
         });
       } else {
         // Contract already existed
         toast({
-          title: "Contract ID already exists",
-          description: `A contract with ID "${contract.contractId}" already exists. Please use a different contract ID.`,
+          title: t.contractToasts.idExists,
+          description: t.contractToasts.idExistsText(contract.contractId),
           variant: "default",
         });
       }
@@ -105,8 +106,8 @@ export const ContractsProvider = ({ children }: { children: ReactNode }) => {
     } catch (error) {
       console.error('Error adding contract:', error);
       toast({
-        title: "Error adding contract",
-        description: "There was an issue adding your contract.",
+        title: t.contractToasts.addFailed,
+        description: t.contractToasts.addFailedText,
         variant: "destructive",
       });
       throw error;
@@ -123,14 +124,14 @@ export const ContractsProvider = ({ children }: { children: ReactNode }) => {
         ));
 
         toast({
-          title: "Contract updated",
-          description: "Contract has been updated successfully.",
+          title: t.contractToasts.updated,
+          description: t.contractToasts.updatedText,
         });
       } catch (error) {
         console.error('Error updating contract:', error);
         toast({
-          title: "Error updating contract",
-          description: "There was an issue updating your contract.",
+          title: t.contractToasts.updateFailed,
+          description: t.contractToasts.updateFailedText,
           variant: "destructive",
         });
         throw error;
@@ -145,14 +146,14 @@ export const ContractsProvider = ({ children }: { children: ReactNode }) => {
       setContracts(prev => prev.filter(contract => contract.id !== id));
       
       toast({
-        title: "Contract deleted",
-        description: `${contractToDelete?.name || 'Contract'} has been deleted.`,
+        title: t.contractToasts.deleted,
+        description: t.contractToasts.deletedText(contractToDelete?.name),
       });
     } catch (error) {
       console.error('Error deleting contract:', error);
       toast({
-        title: "Error deleting contract",
-        description: "There was an issue deleting your contract.",
+        title: t.contractToasts.deleteFailed,
+        description: t.contractToasts.deleteFailedText,
         variant: "destructive",
       });
       throw error;
@@ -170,14 +171,14 @@ export const ContractsProvider = ({ children }: { children: ReactNode }) => {
       link.click();
       
       toast({
-        title: "Export successful",
-        description: `${contracts.length} contracts have been exported.`,
+        title: t.contractToasts.exported,
+        description: t.contractToasts.exportedText(contracts.length),
       });
     } catch (error) {
       console.error('Error exporting contracts:', error);
       toast({
-        title: "Export failed",
-        description: "There was an issue exporting your contracts.",
+        title: t.contractToasts.exportFailed,
+        description: t.contractToasts.exportFailedText,
         variant: "destructive",
       });
     }
@@ -216,14 +217,14 @@ export const ContractsProvider = ({ children }: { children: ReactNode }) => {
         await loadContracts();
         
         toast({
-          title: "Import successful",
-          description: `${importedContracts.length} contracts have been imported successfully.`,
+          title: t.contractToasts.imported,
+          description: t.contractToasts.importedText(importedContracts.length),
         });
       } catch (error) {
         console.error('Error importing contracts:', error);
         toast({
-          title: "Import failed",
-          description: "The file format is invalid or corrupted.",
+          title: t.contractToasts.importFailed,
+          description: t.contractToasts.importFailedText,
           variant: "destructive",
         });
       }

@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { calculateDataQualityScore } from '@/lib/dataQualityCalculator';
 import { Contract } from '@/types/contract';
 import { Button } from '@/components/ui/button';
@@ -17,18 +18,18 @@ export const DataQualityScore = ({ contract, onEdit, paperlessDocumentCount, pap
   const missing = quality.missingFields.length;
 
   return (
-    <Panel title="Data quality" action={<span className="text-sm font-semibold tabular-nums">{quality.percentage}%</span>}>
-      <Progress value={Math.min(quality.percentage, 100)} className="h-1.5" aria-label="Data quality" />
+    <Panel title={t.quality.title} action={<span className="text-sm font-semibold tabular-nums">{t.formats.percent(quality.percentage)}</span>}>
+      <Progress value={Math.min(quality.percentage, 100)} className="h-1.5" aria-label={t.quality.title} />
       <p className="mt-2 text-xs text-muted-foreground">
-        {quality.score} of {quality.maxScore} points
-        {bonus > 0 && ` (${bonus} bonus)`}
+        {t.quality.points(quality.score, quality.maxScore)}
+        {bonus > 0 && ` ${t.quality.bonus(bonus)}`}
       </p>
       {missing === 0 && quality.suggestions.length === 0 ? (
-        <p className="mt-2 text-sm">Everything important is filled in.</p>
+        <p className="mt-2 text-sm">{t.quality.complete}</p>
       ) : (
         <details className="mt-2 text-sm">
           <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-            {missing > 0 ? `${missing} ${missing === 1 ? 'field' : 'fields'} missing` : 'Suggestions'}
+            {missing > 0 ? t.quality.missing(missing) : t.quality.suggestions}
           </summary>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             {quality.missingFields.map((field) => (
@@ -41,7 +42,7 @@ export const DataQualityScore = ({ contract, onEdit, paperlessDocumentCount, pap
             </p>
           ))}
           <Button variant="outline" size="sm" className="mt-3" onClick={onEdit}>
-            Fill in
+            {t.quality.fillIn}
           </Button>
         </details>
       )}

@@ -1,12 +1,6 @@
 import type { DocumentRole } from '@/types/contract';
 
-export const DOCUMENT_ROLES: { value: DocumentRole; label: string }[] = [
-  { value: 'contract', label: 'Contract' },
-  { value: 'invoice', label: 'Invoice' },
-  { value: 'price-change', label: 'Price change' },
-  { value: 'cancellation', label: 'Cancellation' },
-  { value: 'other', label: 'Other' },
-];
+export const DOCUMENT_ROLES: DocumentRole[] = ['contract', 'invoice', 'price-change', 'cancellation', 'other'];
 
 /** A starting point for the role, taken from Paperless' own document type. */
 export const guessRole = (documentType: string | null): DocumentRole => {

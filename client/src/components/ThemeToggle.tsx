@@ -1,19 +1,20 @@
 import { Check, Contrast, Monitor, Moon, Palette, Sun } from 'lucide-react';
+import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useTheme } from '@/hooks/useTheme';
 
 const THEMES = [
-  { value: 'light', label: 'Light', icon: Sun },
-  { value: 'dark', label: 'Dark', icon: Moon },
-  { value: 'sepia', label: 'Sepia', icon: Palette },
-  { value: 'black-and-white', label: 'Black & white', icon: Contrast },
-  { value: 'system', label: 'System', icon: Monitor },
+  { value: 'light', icon: Sun },
+  { value: 'dark', icon: Moon },
+  { value: 'sepia', icon: Palette },
+  { value: 'black-and-white', icon: Contrast },
+  { value: 'system', icon: Monitor },
 ] as const;
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
-  const current = THEMES.find((t) => t.value === theme) ?? THEMES[4];
+  const current = THEMES.find((option) => option.value === theme) ?? THEMES[4];
 
   return (
     <DropdownMenu>
@@ -22,17 +23,17 @@ export function ThemeToggle() {
           variant="ghost"
           size="sm"
           className="w-full justify-start gap-3 text-muted-foreground"
-          title="Next theme: Ctrl+Shift+T"
+          title={t.theme.next}
         >
           <current.icon />
-          Theme: {current.label}
+          {t.theme.label(t.theme.names[current.value])}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-44">
         {THEMES.map((option) => (
           <DropdownMenuItem key={option.value} onSelect={() => setTheme(option.value)} className="max-md:py-2.5">
             <option.icon className="mr-2 h-4 w-4" />
-            {option.label}
+            {t.theme.names[option.value]}
             {option.value === theme && <Check className="ml-auto h-4 w-4" />}
           </DropdownMenuItem>
         ))}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronUp } from 'lucide-react';
+import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 
 export const ScrollToTop = () => {
@@ -19,7 +20,7 @@ export const ScrollToTop = () => {
       size="icon"
       onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
       className="fixed bottom-20 right-4 z-20 rounded-full shadow-md md:bottom-6 md:right-6"
-      aria-label="Scroll to top"
+      aria-label={t.nav.scrollToTop}
     >
       <ChevronUp />
     </Button>

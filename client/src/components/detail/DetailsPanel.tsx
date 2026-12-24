@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pencil } from 'lucide-react';
+import { t } from '@/i18n';
 import { Contract } from '@/types/contract';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/Chip';
@@ -36,45 +37,45 @@ export const DetailsPanel = ({ contract, onEdit, onTag }: DetailsPanelProps) => 
 
   return (
     <Panel
-      title="Details"
+      title={t.detail.details}
       action={
-        <Button variant="ghost" size="icon" aria-label="Edit details" onClick={onEdit}>
+        <Button variant="ghost" size="icon" aria-label={t.detail.editDetails} onClick={onEdit}>
           <Pencil />
         </Button>
       }
     >
       {empty ? (
-        <p className="text-sm text-muted-foreground">No description, contact or tags yet.</p>
+        <p className="text-sm text-muted-foreground">{t.detail.noDetails}</p>
       ) : (
         <dl className="-my-2 divide-y">
-          {contract.description && <Row label="Description">{contract.description}</Row>}
-          {contact.contactPerson && <Row label="Contact person">{contact.contactPerson}</Row>}
+          {contract.description && <Row label={t.fields.description}>{contract.description}</Row>}
+          {contact.contactPerson && <Row label={t.fields.contactPerson}>{contact.contactPerson}</Row>}
           {contact.email && (
-            <Row label="Email">
+            <Row label={t.fields.email}>
               <a href={`mailto:${contact.email}`} className={linkClass}>
                 {contact.email}
               </a>
             </Row>
           )}
           {contact.phone && (
-            <Row label="Phone">
+            <Row label={t.fields.phone}>
               <a href={`tel:${contact.phone}`} className={linkClass}>
                 {contact.phone}
               </a>
             </Row>
           )}
           {website && (
-            <Row label="Website">
+            <Row label={t.fields.website}>
               <External href={website}>{contact.website}</External>
             </Row>
           )}
           {contact.address && (
-            <Row label="Address">
+            <Row label={t.fields.address}>
               <External href={`https://maps.google.com/?q=${encodeURIComponent(contact.address)}`}>{contact.address}</External>
             </Row>
           )}
           {contract.documentLink && (
-            <Row label="Document link">
+            <Row label={t.fields.documentLink}>
               <External href={contract.documentLink}>{contract.documentLink}</External>
             </Row>
           )}
@@ -84,10 +85,10 @@ export const DetailsPanel = ({ contract, onEdit, onTag }: DetailsPanelProps) => 
             </Row>
           ))}
           {!!contract.tags?.length && (
-            <Row label="Tags">
+            <Row label={t.fields.tags}>
               <span className="flex flex-wrap gap-1.5">
                 {contract.tags.map((tag) => (
-                  <Chip key={tag} onClick={() => onTag(tag)} title="Show contracts with this tag">
+                  <Chip key={tag} onClick={() => onTag(tag)} title={t.detail.byTag}>
                     #{tag}
                   </Chip>
                 ))}

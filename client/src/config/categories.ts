@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { getConfig } from '../services/config';
 
 // Default categories if no environment variable is provided
@@ -23,9 +24,9 @@ export const getCategories = (): readonly string[] => {
   return DEFAULT_CATEGORIES;
 };
 
-// Get category display names (capitalized)
+// Name of a category for the screen. Custom ones are capitalized.
 export const getCategoryDisplayName = (category: string): string => {
-  return category.charAt(0).toUpperCase() + category.slice(1);
+  return (t.categories as Record<string, string>)[category] ?? category.charAt(0).toUpperCase() + category.slice(1);
 };
 
 // Type for category values

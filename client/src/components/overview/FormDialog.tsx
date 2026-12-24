@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
+import { t } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -67,12 +68,12 @@ export const FormDialog = ({
           {/* The keys matter: without them, “Keep editing” turns into the submit button during the click and saves. */}
           {asking ? (
             <div key="ask" role="alert" className="flex flex-wrap items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
-              <span className="mr-auto text-sm font-medium">Discard your changes?</span>
+              <span className="mr-auto text-sm font-medium">{t.form.discardTitle}</span>
               <Button type="button" variant="outline" onClick={() => setAsking(false)}>
-                Keep editing
+                {t.form.keepEditing}
               </Button>
               <Button type="button" variant="destructive" onClick={onClose}>
-                Discard
+                {t.form.discard}
               </Button>
             </div>
           ) : (

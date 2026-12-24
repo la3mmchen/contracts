@@ -1,20 +1,23 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, Pencil, X } from 'lucide-react';
+import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 interface InlineEditProps {
   label: string;
+  /** What the button that starts editing says to screen readers. */
+  editLabel: string;
   value: string;
   children: ReactNode;
   onSave: (value: string) => void;
-  type?: 'text' | 'number';
+  inputMode?: 'decimal';
   /** Return false to keep the old value. */
   isValid?: (value: string) => boolean;
 }
 
 /** Click to edit. Leaving the field saves, Escape restores the old value. */
-export const InlineEdit = ({ label, value, children, onSave, type = 'text', isValid }: InlineEditProps) => {
+export const InlineEdit = ({ label, editLabel, value, children, onSave, inputMode, isValid }: InlineEditProps) => {
   const [draft, setDraft] = useState<string | null>(null);
   const editing = draft !== null;
 
@@ -42,7 +45,7 @@ export const InlineEdit = ({ label, value, children, onSave, type = 'text', isVa
       <button
         type="button"
         onClick={() => setDraft(value)}
-        aria-label={`Edit ${label}`}
+        aria-label={editLabel}
         className="group/edit -mx-1.5 inline-flex max-w-full items-center gap-2 rounded px-1.5 text-left hover:bg-accent"
       >
         <span className="min-w-0 break-words">{children}</span>
@@ -58,9 +61,7 @@ export const InlineEdit = ({ label, value, children, onSave, type = 'text', isVa
       <Input
         autoFocus
         aria-label={label}
-        type={type}
-        step={type === 'number' ? '0.01' : undefined}
-        min={type === 'number' ? '0' : undefined}
+        inputMode={inputMode}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
@@ -72,10 +73,10 @@ export const InlineEdit = ({ label, value, children, onSave, type = 'text', isVa
           }
         }}
       />
-      <Button size="icon" variant="ghost" aria-label="Save" onMouseDown={keepFocus} onClick={commit}>
+      <Button size="icon" variant="ghost" aria-label={t.common.save} onMouseDown={keepFocus} onClick={commit}>
         <Check />
       </Button>
-      <Button size="icon" variant="ghost" aria-label="Cancel" onMouseDown={keepFocus} onClick={() => setDraft(null)}>
+      <Button size="icon" variant="ghost" aria-label={t.common.cancel} onMouseDown={keepFocus} onClick={() => setDraft(null)}>
         <X />
       </Button>
     </span>

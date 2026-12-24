@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pencil } from 'lucide-react';
+import { t } from '@/i18n';
 import { Contract } from '@/types/contract';
 import { useOverview } from '@/hooks/useOverview';
 import { fromAssignment, fromContract, type ClassifyEntry } from '@/lib/classify';
@@ -19,17 +20,17 @@ export const CoversPanel = ({ contract }: { contract: Contract }) => {
   const ids = contract.needs ?? (assignment?.analysed ? assignment.needs : []);
   const labels = ids.flatMap((id) => needs.find((n) => n.id === id)?.label ?? []);
   const covered = isSharedPerson(people, contract.familyMember)
-    ? 'everyone'
+    ? t.detail.everyone
     : [contract.familyMember, ...(contract.coveredPersons ?? [])].filter(Boolean).join(', ');
 
   return (
     <Panel
-      title="What it covers"
+      title={t.detail.covers}
       action={
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Edit what it covers"
+          aria-label={t.detail.editCovers}
           onClick={() => setEntry(assignment ? fromAssignment(assignment, contract, people) : fromContract(contract))}
         >
           <Pencil />
@@ -39,12 +40,12 @@ export const CoversPanel = ({ contract }: { contract: Contract }) => {
       <div className="text-sm">
         {confirmed || assignment?.analysed ? (
           <>
-            <p>{labels.length > 0 ? labels.join(', ') : 'None of the needs on the overview'}</p>
-            {labels.length > 0 && <p className="text-muted-foreground">For {covered}</p>}
-            {!confirmed && <p className="mt-1 text-info">Suggested by the AI, not confirmed yet.</p>}
+            <p>{labels.length > 0 ? labels.join(', ') : t.detail.coversNothing}</p>
+            {labels.length > 0 && <p className="text-muted-foreground">{t.detail.coversFor(covered)}</p>}
+            {!confirmed && <p className="mt-1 text-info">{t.detail.coversSuggested}</p>}
           </>
         ) : (
-          <p className="text-muted-foreground">Not known yet.</p>
+          <p className="text-muted-foreground">{t.detail.notKnownYet}</p>
         )}
       </div>
       {entry && <ClassifyDialog entries={[entry]} needs={needs} people={people} onClose={() => setEntry(null)} />}

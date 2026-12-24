@@ -1,3 +1,4 @@
+import { t } from "@/i18n"
 import { useToast } from "@/hooks/use-toast"
 import {
   Toast,
@@ -12,7 +13,7 @@ export function Toaster() {
   const { toasts } = useToast()
 
   return (
-    <ToastProvider>
+    <ToastProvider label={t.common.notification}>
       {toasts.map(function ({ id, title, description, action, ...props }) {
         return (
           <Toast key={id} {...props}>
@@ -23,11 +24,11 @@ export function Toaster() {
               )}
             </div>
             {action}
-            <ToastClose />
+            <ToastClose aria-label={t.common.close} />
           </Toast>
         )
       })}
-      <ToastViewport />
+      <ToastViewport label={`${t.common.notifications} ({hotkey})`} />
     </ToastProvider>
   )
 }

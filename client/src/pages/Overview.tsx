@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { AlertCircle, ListChecks, Loader2 } from 'lucide-react';
+import { t } from '@/i18n';
+import { errorText } from '@/i18n/errors';
 import type { AttentionItem, CellMark, CoverageCell, NeedRow, Proposal } from '@/services/overviewService';
 import { useContractDialogs } from '@/contexts/ContractDialogsContext';
 import { useContracts } from '@/contexts/ContractsContext';
@@ -9,7 +11,6 @@ import { useAnalysisRuns, useOverviewActions, useStartPage } from '@/hooks/useOv
 import { toast } from '@/hooks/use-toast';
 import { fromAssignment, type ClassifyEntry } from '@/lib/classify';
 import { isIncome } from '@/lib/cost';
-import { plural } from '@/lib/matching';
 import { describeMatcherGap, LIST_PATH } from '@/lib/overview';
 import { isValidCategory } from '@/lib/utils';
 import { AnalyseDialog, AnalysisFooter, AnalysisPanel } from '@/components/overview/AnalysisPanel';
@@ -23,6 +24,8 @@ import { SettingsDialog } from '@/components/overview/SettingsDialog';
 import { Button } from '@/components/ui/button';
 import { ToastAction } from '@/components/ui/toast';
 import Index from './Index';
+
+const INSURANCE_NEEDS = ['health', 'liability', 'disability', 'retirement', 'life', 'accident', 'supplementary-health', 'contents', 'legal'];
 
 const OverviewPage = () => {
   const { contracts, loading } = useContracts();
@@ -39,7 +42,7 @@ const OverviewPage = () => {
     return (
       <div className="flex min-h-[50vh] items-center justify-center gap-3 text-muted-foreground">
         <Loader2 className="h-5 w-5 animate-spin" />
-        Loading overview…
+        {t.overview.loading}
       </div>
     );
   }
@@ -48,18 +51,18 @@ const OverviewPage = () => {
   if (!data || !analysis) {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t.overview.title}</h1>
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm">
           <AlertCircle className="h-4 w-4 shrink-0 text-destructive" />
           <span className="min-w-0 flex-1 break-words">
-            <span className="font-medium">The overview could not be loaded.</span> {error?.message}
+            <span className="font-medium">{t.overview.loadFailed}</span> {errorText(error)}
           </span>
           <Button variant="outline" size="sm" onClick={() => void refetch()}>
-            Retry
+            {t.common.retry}
           </Button>
         </div>
         <Button variant="outline" asChild>
-          <Link to={LIST_PATH}>Open the contract list</Link>
+          <Link to={LIST_PATH}>{t.overview.openList}</Link>
         </Button>
       </div>
     );
@@ -90,11 +93,11 @@ const OverviewPage = () => {
       {
         onSuccess: () =>
           toast({
-            title: dismissed ? 'Hidden' : 'Back on the list',
+            title: dismissed ? t.overview.hidden : t.overview.backOnList,
             description: item.contractName,
             action: dismissed ? (
-              <ToastAction altText="Undo" onClick={() => dismiss.mutate({ id: item.id, dismissed: false })}>
-                Undo
+              <ToastAction altText={t.common.undo} onClick={() => dismiss.mutate({ id: item.id, dismissed: false })}>
+                {t.common.undo}
               </ToastAction>
             ) : undefined,
           }),
@@ -102,25 +105,26 @@ const OverviewPage = () => {
     );
   const handleMark = (need: NeedRow, cell: CoverageCell, next: CellMark | null) => mark.mutate({ needId: need.id, person: cell.person, mark: next });
   const handleAdd = (need: NeedRow, cell: CoverageCell) => {
-    const category = need.group.toLowerCase();
+    // The server translates the groups, so the ids decide as well.
+    const category = [need.group.toLowerCase(), INSURANCE_NEEDS.includes(need.id) && 'insurance'].find((c) => c && isValidCategory(c));
     openAdd({
       name: need.label,
       familyMember: cell.person ?? coverage.people.find((p) => p.shared)?.name,
       needs: [need.id],
-      ...(isValidCategory(category) && { category }),
+      ...(category && { category }),
     });
   };
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{t.overview.title}</h1>
 
       {error && (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm">
           <AlertCircle className="h-4 w-4 shrink-0 text-destructive" />
-          <span className="min-w-0 flex-1 break-words">Could not be updated: {error.message}</span>
+          <span className="min-w-0 flex-1 break-words">{t.overview.updateFailed(errorText(error))}</span>
           <Button variant="outline" size="sm" onClick={() => void refetch()}>
-            Retry
+            {t.common.retry}
           </Button>
         </div>
       )}
@@ -136,11 +140,10 @@ const OverviewPage = () => {
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-info/25 bg-info/10 px-4 py-3 text-sm">
           <ListChecks className="h-4 w-4 shrink-0 text-info" />
           <p className="min-w-0 flex-1 basis-56">
-            <span className="font-medium">Confirm once what {plural(suggested, 'contract')} cover{suggested === 1 ? 's' : ''}.</span> Until then, the
-            overview uses suggestions of the AI.
+            <span className="font-medium">{t.overview.confirmOnce(suggested)}</span> {t.overview.confirmOnceText}
           </p>
           <Button size="sm" className="max-md:h-10" onClick={() => confirmNeeds()}>
-            Confirm…
+            {t.overview.confirm}
           </Button>
         </div>
       )}
@@ -176,7 +179,7 @@ const OverviewPage = () => {
       {queue && (
         <ProposalDialog
           queue={queue}
-          nameOf={(id) => contractOf(id)?.name ?? 'Contract'}
+          nameOf={(id) => contractOf(id)?.name ?? t.common.contract}
           isIncomeContract={isIncomeContract}
           onClose={() => setQueue(null)}
         />

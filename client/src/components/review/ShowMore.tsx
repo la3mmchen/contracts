@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 
 interface ShowMoreProps {
@@ -10,6 +11,6 @@ interface ShowMoreProps {
 export const ShowMore = ({ hidden, step, onClick }: ShowMoreProps) =>
   hidden > 0 ? (
     <Button variant="outline" size="sm" className="w-full max-md:h-10" onClick={onClick}>
-      Show {Math.min(step, hidden)} more of {hidden.toLocaleString('en')}
+      {t.common.showMore(Math.min(step, hidden), hidden)}
     </Button>
   ) : null;

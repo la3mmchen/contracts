@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, ArrowRight, ExternalLink, Pencil } from 'lucide-react';
+import { t } from '@/i18n';
+import { errorText } from '@/i18n/errors';
 import type { Contract } from '@/types/contract';
 import type { Correction, Proposal } from '@/services/overviewService';
 import { getCurrencies } from '@/config/currencies';
@@ -7,6 +9,7 @@ import { getFrequencyDisplayName } from '@/config/frequencies';
 import { getStatusDisplayName } from '@/config/statuses';
 import { isGone, useOverviewActions } from '@/hooks/useOverview';
 import { toast } from '@/hooks/use-toast';
+import { amountToInput, parseAmount } from '@/lib/amount';
 import { formatPayment, getMonthlyAmount } from '@/lib/cost';
 import { formatCurrency } from '@/lib/currencyFormatter';
 import { formatDate } from '@/lib/dates';
@@ -19,23 +22,22 @@ import { FormDialog } from './FormDialog';
 import { NativeSelect } from './Parts';
 import { TermsFields } from './TermsFields';
 
-const TITLES: Record<Proposal['kind'], string> = { price: 'New price?', terms: 'Term and notice period?', ended: 'Has it ended?' };
 const FREQUENCIES = ['weekly', 'bi-weekly', 'monthly', 'quarterly', 'yearly'] as const;
 const END_STATUSES = ['cancelled', 'terminated', 'closed', 'expired'] as const;
 
 const rowsOf = ({ kind, current, proposed }: Proposal): [label: string, current: string, proposed: string][] => {
-  if (kind === 'price') return [['Payment', formatPayment(current), formatPayment(proposed)]];
+  if (kind === 'price') return [[t.proposal.payment, formatPayment(current), formatPayment(proposed)]];
   if (kind === 'ended') {
     return [
-      ['Status', getStatusDisplayName(current.status ?? 'active'), getStatusDisplayName(proposed.status ?? 'cancelled')],
-      ['End date', formatDate(current.endDate, 'None'), formatDate(proposed.endDate ?? current.endDate, 'None')],
+      [t.fields.status, getStatusDisplayName(current.status ?? 'active'), getStatusDisplayName(proposed.status ?? 'cancelled')],
+      [t.fields.endDate, formatDate(current.endDate, t.common.none), formatDate(proposed.endDate ?? current.endDate, t.common.none)],
     ];
   }
-  const unknown = 'Not known';
+  const unknown = t.common.notKnown;
   return [
-    ['Term ends', formatDate(current.terms?.termEnd, unknown), formatDate(proposed.terms?.termEnd, unknown)],
-    ['Notice', describeNotice(current.terms) ?? unknown, describeNotice(proposed.terms) ?? unknown],
-    ['Renewal', describeRenewal(current.terms) ?? unknown, describeRenewal(proposed.terms) ?? unknown],
+    [t.terms.rows.end, formatDate(current.terms?.termEnd, unknown), formatDate(proposed.terms?.termEnd, unknown)],
+    [t.terms.rows.notice, describeNotice(current.terms) ?? unknown, describeNotice(proposed.terms) ?? unknown],
+    [t.terms.rows.renewal, describeRenewal(current.terms) ?? unknown, describeRenewal(proposed.terms) ?? unknown],
   ];
 };
 
@@ -44,10 +46,10 @@ const PriceChange = ({ proposal, income }: { proposal: Proposal; income: boolean
   const { current, proposed } = proposal;
   if (!current.amount || current.currency !== proposed.currency) return null;
   const change = getMonthlyAmount(proposed as Contract) - getMonthlyAmount(current as Contract);
-  if (Math.abs(change) < 0.005) return <p className="text-sm">No change per month.</p>;
+  if (Math.abs(change) < 0.005) return <p className="text-sm">{t.proposal.noChangePerMonth}</p>;
   return (
     <p className={cn('text-sm font-medium', change > 0 === income ? 'text-success' : 'text-warning')}>
-      {income ? 'You receive' : 'You pay'} {formatCurrency(Math.abs(change), proposed.currency!)} {change > 0 ? 'more' : 'less'} per month
+      {t.proposal.monthlyChange(formatCurrency(Math.abs(change), proposed.currency!), income, change > 0)}
     </p>
   );
 };
@@ -66,7 +68,7 @@ const Step = ({ proposal, contractName, income, position, onDone, onClose }: Ste
   const { kind, proposed, current } = proposal;
   const { accept, reject } = useOverviewActions();
   const [correcting, setCorrecting] = useState(false);
-  const [amount, setAmount] = useState(String(proposed.amount ?? ''));
+  const [amount, setAmount] = useState(amountToInput(proposed.amount));
   const [currency, setCurrency] = useState(proposed.currency ?? 'EUR');
   const [frequency, setFrequency] = useState(proposed.frequency ?? 'monthly');
   const [status, setStatus] = useState(proposed.status ?? 'cancelled');
@@ -76,16 +78,16 @@ const Step = ({ proposal, contractName, income, position, onDone, onClose }: Ste
 
   const fail = (error: Error) => {
     if (!isGone(error)) return;
-    toast({ title: 'Nothing was changed', description: 'This suggestion no longer exists. The page has been reloaded.', variant: 'destructive' });
+    toast({ title: t.overview.nothingChanged, description: t.proposal.gone, variant: 'destructive' });
     onClose();
   };
   const readCorrection = (): Correction | string => {
     if (kind === 'price') {
-      const value = Number(amount);
-      return value > 0 ? { amount: value, currency, frequency } : 'Enter an amount above 0. Whether it is income is set on the contract.';
+      const value = parseAmount(amount);
+      return value ? { amount: value, currency, frequency } : t.proposal.invalidAmount;
     }
     if (kind === 'ended') {
-      return proposed.endDate && !endDate ? 'Enter the end date.' : { status, ...(endDate && { endDate }) };
+      return proposed.endDate && !endDate ? t.proposal.endDateMissing : { status, ...(endDate && { endDate }) };
     }
     const cleaned = cleanTerms(terms);
     return checkTerms(cleaned) ?? { terms: cleaned };
@@ -98,7 +100,7 @@ const Step = ({ proposal, contractName, income, position, onDone, onClose }: Ste
       { proposal, correction },
       {
         onSuccess: () => {
-          toast({ title: 'Contract updated', description: contractName });
+          toast({ title: t.proposal.updated, description: contractName });
           onDone();
         },
         onError: fail,
@@ -110,11 +112,11 @@ const Step = ({ proposal, contractName, income, position, onDone, onClose }: Ste
   const busy = accept.isPending || reject.isPending;
   return (
     <FormDialog
-      title={`${contractName}: ${TITLES[kind]}`}
-      description={`${position ? `${position} · ` : ''}Nothing changes until you accept.`}
-      submitLabel={correcting ? 'Save corrected' : 'Accept'}
+      title={t.proposal.title(contractName, kind)}
+      description={`${position ? `${position} · ` : ''}${t.proposal.nothingChanges}`}
+      submitLabel={correcting ? t.proposal.saveCorrected : t.proposal.accept}
       busy={busy}
-      error={invalid ?? problem?.message}
+      error={invalid ?? errorText(problem)}
       onSubmit={submit}
       onClose={onClose}
       extra={
@@ -123,23 +125,23 @@ const Step = ({ proposal, contractName, income, position, onDone, onClose }: Ste
             type="button"
             variant="outline"
             disabled={busy}
-            title="This document will not be used for this suggestion again"
+            title={t.proposal.rejectHint}
             onClick={() =>
               reject.mutate(proposal.id, {
                 onSuccess: () => {
-                  toast({ title: 'Rejected', description: `${contractName} was not changed.` });
+                  toast({ title: t.proposal.rejected, description: t.proposal.rejectedText(contractName) });
                   onDone();
                 },
                 onError: fail,
               })
             }
           >
-            Reject
+            {t.proposal.reject}
           </Button>
           {!correcting && (
             <Button type="button" variant="outline" disabled={busy} onClick={() => setCorrecting(true)}>
               <Pencil />
-              Correct
+              {t.proposal.correct}
             </Button>
           )}
         </>
@@ -150,8 +152,7 @@ const Step = ({ proposal, contractName, income, position, onDone, onClose }: Ste
           <p role="alert" className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
             <span>
-              <span className="font-medium">Check this in the document.</span> The quoted sentence is not in it word for word, so the AI may have
-              made a mistake.
+              <span className="font-medium">{t.proposal.check}</span> {t.proposal.checkText}
             </span>
           </p>
         )}
@@ -164,13 +165,13 @@ const Step = ({ proposal, contractName, income, position, onDone, onClose }: Ste
                   <dt className="text-xs text-muted-foreground">{label}</dt>
                   <dd className="mt-0.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
                     <span className="break-words">
-                      <span className="sr-only">Now: </span>
+                      <span className="sr-only">{t.proposal.now} </span>
                       {before}
                     </span>
                     <ArrowRight className="h-4 w-4 text-muted-foreground" aria-hidden />
                     <span className={cn('break-words', before === after ? 'text-muted-foreground' : 'font-semibold')}>
-                      <span className="sr-only">New: </span>
-                      {before === after ? 'No change' : after}
+                      <span className="sr-only">{t.proposal.new} </span>
+                      {before === after ? t.proposal.noChange : after}
                     </span>
                   </dd>
                 </div>
@@ -181,8 +182,8 @@ const Step = ({ proposal, contractName, income, position, onDone, onClose }: Ste
                 <PriceChange proposal={proposal} income={income} />
                 <p className="text-sm text-muted-foreground">
                   {[
-                    proposal.validFrom && `Valid from ${formatDate(proposal.validFrom)}.`,
-                    !!proposal.previousAmount && `Old price in the document: ${formatCurrency(proposal.previousAmount, proposed.currency ?? 'EUR')}.`,
+                    proposal.validFrom && t.proposal.validFrom(formatDate(proposal.validFrom)),
+                    !!proposal.previousAmount && t.proposal.previousAmount(formatCurrency(proposal.previousAmount, proposed.currency ?? 'EUR')),
                   ]
                     .filter(Boolean)
                     .join(' ')}
@@ -195,11 +196,11 @@ const Step = ({ proposal, contractName, income, position, onDone, onClose }: Ste
         {correcting && kind === 'price' && (
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2 space-y-1.5">
-              <Label htmlFor="proposal-amount">Amount</Label>
-              <Input id="proposal-amount" type="number" inputMode="decimal" step="0.01" min="0" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <Label htmlFor="proposal-amount">{t.fields.amount}</Label>
+              <Input id="proposal-amount" inputMode="decimal" autoComplete="off" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="proposal-currency">Currency</Label>
+              <Label htmlFor="proposal-currency">{t.fields.currency}</Label>
               <NativeSelect id="proposal-currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
                 {[...new Set([...getCurrencies(), currency])].map((c) => (
                   <option key={c}>{c}</option>
@@ -207,7 +208,7 @@ const Step = ({ proposal, contractName, income, position, onDone, onClose }: Ste
               </NativeSelect>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="proposal-frequency">Billed</Label>
+              <Label htmlFor="proposal-frequency">{t.fields.billed}</Label>
               <NativeSelect id="proposal-frequency" value={frequency} onChange={(e) => setFrequency(e.target.value as Contract['frequency'])}>
                 {FREQUENCIES.map((f) => (
                   <option key={f} value={f}>
@@ -221,7 +222,7 @@ const Step = ({ proposal, contractName, income, position, onDone, onClose }: Ste
         {correcting && kind === 'ended' && (
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="proposal-status">Status</Label>
+              <Label htmlFor="proposal-status">{t.fields.status}</Label>
               <NativeSelect id="proposal-status" value={status} onChange={(e) => setStatus(e.target.value as Contract['status'])}>
                 {END_STATUSES.map((s) => (
                   <option key={s} value={s}>
@@ -231,7 +232,7 @@ const Step = ({ proposal, contractName, income, position, onDone, onClose }: Ste
               </NativeSelect>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="proposal-end">End date</Label>
+              <Label htmlFor="proposal-end">{t.fields.endDate}</Label>
               <Input id="proposal-end" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
             </div>
           </div>
@@ -239,7 +240,7 @@ const Step = ({ proposal, contractName, income, position, onDone, onClose }: Ste
         {correcting && kind === 'terms' && <TermsFields value={terms} onChange={setTerms} />}
 
         <div className="space-y-2 text-sm">
-          {proposal.quote && <blockquote className="break-words border-l-2 pl-3 italic">“{proposal.quote}”</blockquote>}
+          {proposal.quote && <blockquote className="break-words border-l-2 pl-3 italic">{t.formats.quoted(proposal.quote)}</blockquote>}
           <a
             href={proposal.paperlessUrl}
             target="_blank"
@@ -252,7 +253,7 @@ const Step = ({ proposal, contractName, income, position, onDone, onClose }: Ste
             <ExternalLink className="h-3.5 w-3.5 shrink-0" />
           </a>
           {!proposal.linkConfirmed && (
-            <p className="text-muted-foreground">This document is only a suggestion for this contract so far. Accepting also links it.</p>
+            <p className="text-muted-foreground">{t.proposal.notLinked}</p>
           )}
         </div>
       </div>
@@ -277,7 +278,7 @@ export const ProposalDialog = ({ queue, nameOf, isIncomeContract, onClose }: Pro
       proposal={proposal}
       contractName={nameOf(proposal.contractId)}
       income={isIncomeContract(proposal.contractId)}
-      position={queue.length > 1 ? `${index + 1} of ${queue.length}` : null}
+      position={queue.length > 1 ? t.common.position(index + 1, queue.length) : null}
       onDone={() => (index + 1 < queue.length ? setIndex(index + 1) : onClose())}
       onClose={onClose}
     />

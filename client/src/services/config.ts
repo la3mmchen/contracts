@@ -2,6 +2,8 @@ interface AppConfig {
   API_URL: string;
   APP_NAME: string;
   CATEGORIES: string;
+  /** "de" and everything that starts with it is German, anything else English. */
+  LANGUAGE?: string;
   STATUSES?: string;
   CURRENCIES?: string;
   FREQUENCIES?: string;

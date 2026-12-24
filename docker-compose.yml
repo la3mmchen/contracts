@@ -58,6 +58,8 @@ services:
     environment:
       API_URL: http://localhost:3001/api
       APP_NAME: contracts
+      # Language of the app: en or de
+      LANGUAGE: en
       CATEGORIES: subscription,insurance,utilities,rent,services,software,maintenance,other
     depends_on:
       - api

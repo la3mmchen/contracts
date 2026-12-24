@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { getConfig } from '../services/config';
 
 // Default statuses if no environment variable is provided
@@ -20,9 +21,9 @@ export const getStatuses = (): readonly string[] => {
   return DEFAULT_STATUSES;
 };
 
-// Get status display names (capitalized)
+// Name of a status for the screen. Unknown ones are capitalized.
 export const getStatusDisplayName = (status: string): string => {
-  return status.charAt(0).toUpperCase() + status.slice(1);
+  return (t.statuses as Record<string, string>)[status] ?? status.charAt(0).toUpperCase() + status.slice(1);
 };
 
 // Type for status values

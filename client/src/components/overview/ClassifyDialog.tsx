@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown, X } from 'lucide-react';
+import { t } from '@/i18n';
+import { errorText } from '@/i18n/errors';
 import type { Classification, Direction, Need, Person } from '@/services/overviewService';
 import { useOverviewActions } from '@/hooks/useOverview';
 import { toast } from '@/hooks/use-toast';
 import type { ClassifyEntry } from '@/lib/classify';
 import { isSharedPerson, otherPeople, samePerson } from '@/lib/overview';
-import { plural } from '@/lib/matching';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -37,11 +38,11 @@ const Row = ({ row, needs, people, alwaysOpen, onChange }: RowProps) => {
   const untouched = !row.known && !row.include;
 
   const summary = untouched
-    ? 'Not looked at yet'
+    ? t.classify.notLookedAt
     : [
-        row.needs.length > 0 ? row.needs.map(labelOf).join(', ') : 'None of the needs',
-        !shared && row.coveredPersons.length > 0 && `also covers ${row.coveredPersons.join(', ')}`,
-        row.direction === 'income' && 'income',
+        row.needs.length > 0 ? row.needs.map(labelOf).join(', ') : t.classify.noNeeds,
+        !shared && row.coveredPersons.length > 0 && t.classify.alsoCovers(row.coveredPersons.join(', ')),
+        row.direction === 'income' && t.classify.income,
       ]
         .filter(Boolean)
         .join(' · ');
@@ -50,7 +51,7 @@ const Row = ({ row, needs, people, alwaysOpen, onChange }: RowProps) => {
     <li className="py-1.5">
       {!alwaysOpen && (
         <div className="flex items-center gap-3">
-          <Checkbox checked={row.include} onCheckedChange={(next) => onChange({ include: next === true })} aria-label={`Save ${row.name}`} />
+          <Checkbox checked={row.include} onCheckedChange={(next) => onChange({ include: next === true })} aria-label={t.classify.saveNamed(row.name)} />
           <button type="button" aria-expanded={open} onClick={() => setExpanded(!expanded)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-sm">
             <span className="min-w-0 flex-1">
               <span className="block break-words font-medium">
@@ -66,7 +67,7 @@ const Row = ({ row, needs, people, alwaysOpen, onChange }: RowProps) => {
       {open && (
         <div className={cn('space-y-4 text-sm', !alwaysOpen && 'pb-3 pl-7 pt-1')}>
           <div className="space-y-2">
-            <p className="font-medium">What does it cover?</p>
+            <p className="font-medium">{t.classify.what}</p>
             {row.needs.length > 0 && (
               <ul className="flex flex-wrap gap-2">
                 {row.needs.map((id) => (
@@ -75,7 +76,7 @@ const Row = ({ row, needs, people, alwaysOpen, onChange }: RowProps) => {
                     <button
                       type="button"
                       className="p-2 text-muted-foreground hover:text-foreground"
-                      aria-label={`Remove ${labelOf(id)}`}
+                      aria-label={t.common.removeNamed(labelOf(id))}
                       onClick={() => edit({ needs: row.needs.filter((n) => n !== id) })}
                     >
                       <X className="h-3.5 w-3.5" />
@@ -84,8 +85,8 @@ const Row = ({ row, needs, people, alwaysOpen, onChange }: RowProps) => {
                 ))}
               </ul>
             )}
-            <NativeSelect aria-label={`Add a need to ${row.name}`} value="" onChange={(e) => e.target.value && edit({ needs: [...row.needs, e.target.value] })}>
-              <option value="">{row.needs.length > 0 ? 'Add another need…' : 'None. Add a need…'}</option>
+            <NativeSelect aria-label={t.classify.addNeedTo(row.name)} value="" onChange={(e) => e.target.value && edit({ needs: [...row.needs, e.target.value] })}>
+              <option value="">{row.needs.length > 0 ? t.classify.addAnother : t.classify.addFirst}</option>
               {[...new Set(needs.map((n) => n.group))].map((group) => (
                 <optgroup key={group} label={group}>
                   {needs
@@ -101,13 +102,11 @@ const Row = ({ row, needs, people, alwaysOpen, onChange }: RowProps) => {
           </div>
 
           {shared ? (
-            <p className="text-muted-foreground">
-              Covers everyone, because {row.person ? `“${row.person}” stands for all of you` : 'no person is set on the contract'}.
-            </p>
+            <p className="text-muted-foreground">{t.classify.everyone(row.person)}</p>
           ) : (
             names.length > 0 && (
               <fieldset>
-                <legend className="font-medium">Who else is covered, besides {row.person}?</legend>
+                <legend className="font-medium">{t.classify.whoElse(row.person)}</legend>
                 <div className="flex flex-wrap gap-x-5">
                   {names.map((name) => (
                     <label key={name} className="flex min-h-10 cursor-pointer items-center gap-2">
@@ -128,14 +127,14 @@ const Row = ({ row, needs, people, alwaysOpen, onChange }: RowProps) => {
           )}
 
           <div className="space-y-2">
-            <p className="font-medium">Which way does the money go?</p>
+            <p className="font-medium">{t.classify.whichWay}</p>
             <Choice<Direction>
-              label="Direction"
+              label={t.fields.direction}
               value={row.direction}
               onChange={(direction) => edit({ direction })}
               options={[
-                { value: 'expense', label: 'I pay' },
-                { value: 'income', label: 'I receive' },
+                { value: 'expense', label: t.classify.iPay },
+                { value: 'income', label: t.classify.iReceive },
               ]}
             />
           </div>
@@ -161,8 +160,8 @@ export const ClassifyDialog = ({ entries, needs, people, onClose }: ClassifyDial
   const single = rows.length === 1;
   const included = rows.filter((row) => row.include);
   const groups = [
-    { title: 'Suggested', rows: rows.filter((r) => r.known) },
-    { title: 'Not looked at yet: nothing is filled in', rows: rows.filter((r) => !r.known) },
+    { title: t.classify.suggested, rows: rows.filter((r) => r.known) },
+    { title: t.classify.notLookedAtGroup, rows: rows.filter((r) => !r.known) },
   ].filter((g) => g.rows.length > 0);
 
   const update = (id: string, patch: Partial<RowState>) => setRows((prev) => prev.map((r) => (r.contractId === id ? { ...r, ...patch } : r)));
@@ -177,8 +176,8 @@ export const ClassifyDialog = ({ entries, needs, people, onClose }: ClassifyDial
     classify.mutate(items, {
       onSuccess: ({ saved, missing }) => {
         toast({
-          title: `${plural(saved.length, 'contract')} confirmed`,
-          description: missing.length > 0 ? `${plural(missing.length, 'contract')} no longer exist${missing.length === 1 ? 's' : ''}.` : undefined,
+          title: t.classify.confirmed(saved.length),
+          description: missing.length > 0 ? t.classify.gone(missing.length) : undefined,
         });
         onClose();
       },
@@ -188,17 +187,17 @@ export const ClassifyDialog = ({ entries, needs, people, onClose }: ClassifyDial
   return (
     <FormDialog
       large={!single}
-      title={single ? `${rows[0].name}: what does it cover?` : 'What do your contracts cover?'}
+      title={single ? t.classify.titleOne(rows[0].name) : t.classify.title}
       description={
         single
-          ? 'Decides where the contract shows up on the overview.'
-          : 'Suggestions of the AI. Open an entry to change it. Only ticked ones are saved, and you do this only once.'
+          ? t.classify.textOne
+          : t.classify.text
       }
-      submitLabel={single ? 'Save' : `Confirm ${plural(included.length, 'contract')}`}
+      submitLabel={single ? t.common.save : t.classify.confirm(included.length)}
       canSubmit={single || included.length > 0}
       busy={classify.isPending}
       dirty={dirty}
-      error={classify.error?.message}
+      error={errorText(classify.error)}
       onSubmit={save}
       onClose={onClose}
     >

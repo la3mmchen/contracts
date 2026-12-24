@@ -1,11 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, ChevronDown, ChevronUp, ExternalLink, Loader2, RefreshCw, X } from 'lucide-react';
+import { t } from '@/i18n';
 import type { Contract } from '@/types/contract';
 import type { Suggestion } from '@/services/reviewService';
 import { formatDate } from '@/lib/dates';
-import { DOCUMENT_ROLES } from '@/lib/documentRoles';
-import { documentTitle, plural } from '@/lib/matching';
+import { documentTitle } from '@/lib/matching';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -45,7 +45,7 @@ const Row = ({ suggestion: s, checked, selectable, actions, onCheckedChange }: R
   const [open, setOpen] = useState(false);
   const title = documentTitle(s);
   const inputId = `pick-${s.id}`;
-  const role = DOCUMENT_ROLES.find((r) => r.value === s.role)?.label;
+  const role = s.role && t.documentRoles[s.role];
   return (
     <li className="px-3 py-2.5 sm:px-4">
       <div className="flex items-start gap-2 sm:gap-3">
@@ -67,8 +67,8 @@ const Row = ({ suggestion: s, checked, selectable, actions, onCheckedChange }: R
                 target="_blank"
                 rel="noopener noreferrer"
                 className="-my-2 inline-block px-2 py-2 align-middle text-muted-foreground hover:text-primary"
-                aria-label={`Open ${title} in Paperless`}
-                title="Open in Paperless"
+                aria-label={t.common.openNamedInPaperless(title)}
+                title={t.common.openInPaperless}
               >
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
@@ -88,8 +88,8 @@ const Row = ({ suggestion: s, checked, selectable, actions, onCheckedChange }: R
             size="icon"
             disabled={actions.busy}
             onClick={() => actions.onReject(s)}
-            aria-label={`Reject ${title}`}
-            title="Reject: does not belong here"
+            aria-label={t.groups.reject(title)}
+            title={t.groups.rejectHint}
           >
             <X />
           </Button>
@@ -98,8 +98,8 @@ const Row = ({ suggestion: s, checked, selectable, actions, onCheckedChange }: R
             size="icon"
             aria-expanded={open}
             onClick={() => setOpen(!open)}
-            aria-label={`Change contract or role of ${title}`}
-            title="Change contract or role"
+            aria-label={t.groups.change(title)}
+            title={t.groups.changeHint}
           >
             {open ? <ChevronUp /> : <ChevronDown />}
           </Button>
@@ -125,7 +125,7 @@ const Group = ({ contractId, contract, items, actions }: GroupProps) => {
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
   const skipped = actions.skipped[contractId] ?? [];
 
-  const name = contract?.name ?? 'Contract no longer exists';
+  const name = contract?.name ?? t.groups.gone;
   const byId = new Map(items.map((s) => [s.id, s]));
   const rows = shownIds.map((id) => byId.get(id)).filter((s): s is Suggestion => !!s);
   const picked = contract ? rows.filter((s) => !unticked.has(s.id)) : [];
@@ -157,7 +157,7 @@ const Group = ({ contractId, contract, items, actions }: GroupProps) => {
         <span className="min-w-0 flex-1">
           <span className="block break-words text-sm font-medium">{name}</span>
           <span className="block text-xs text-muted-foreground">
-            {[contract?.company, plural(items.length, 'document'), aiOnly > 0 && `${aiOnly} AI only`].filter(Boolean).join(' · ')}
+            {[contract?.company, t.common.documents(items.length), aiOnly > 0 && t.groups.aiOnly(aiOnly)].filter(Boolean).join(' · ')}
           </span>
         </span>
         {open ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
@@ -166,9 +166,9 @@ const Group = ({ contractId, contract, items, actions }: GroupProps) => {
       {skipped.length > 0 && (
         <div role="status" className="border-t bg-warning/10 px-3 py-2.5 text-sm sm:px-4">
           <div className="flex items-center justify-between gap-2">
-            <p className="font-medium">{plural(skipped.length, 'document')} skipped, not linked</p>
+            <p className="font-medium">{t.groups.skipped(skipped.length)}</p>
             <Button variant="ghost" size="sm" onClick={() => actions.onDismissSkipped(contractId)}>
-              Dismiss
+              {t.groups.dismiss}
             </Button>
           </div>
           <ul className="max-h-60 space-y-1 overflow-y-auto">
@@ -187,7 +187,7 @@ const Group = ({ contractId, contract, items, actions }: GroupProps) => {
             {contract ? (
               <>
                 <Link to={`/contract/${contract.id}`} className="py-1 text-primary hover:underline">
-                  Open contract
+                  {t.common.openContract}
                 </Link>
                 {rows.length > 0 && (
                   <button
@@ -196,7 +196,7 @@ const Group = ({ contractId, contract, items, actions }: GroupProps) => {
                     disabled={actions.busy}
                     onClick={() => setTicked(rows.map((s) => s.id), picked.length === 0)}
                   >
-                    {picked.length === 0 ? 'Tick all' : 'Untick all'}
+                    {picked.length === 0 ? t.groups.tickAll : t.groups.untickAll}
                   </button>
                 )}
                 {actions.onReprocess && (
@@ -206,12 +206,12 @@ const Group = ({ contractId, contract, items, actions }: GroupProps) => {
                     onClick={() => actions.onReprocess?.(contractId)}
                   >
                     <RefreshCw className="h-3 w-3" />
-                    Reprocess
+                    {t.groups.reprocess}
                   </button>
                 )}
               </>
             ) : (
-              <p className="text-muted-foreground">Choose another contract for each document, or reject it.</p>
+              <p className="text-muted-foreground">{t.groups.chooseOther}</p>
             )}
           </div>
           <ul className="divide-y border-t">
@@ -231,7 +231,7 @@ const Group = ({ contractId, contract, items, actions }: GroupProps) => {
             {contract && rows.length > 0 && (
               <Button className="w-full max-md:h-11" disabled={actions.busy || picked.length === 0} onClick={() => actions.onAcceptGroup(contractId, picked)}>
                 {actions.accepting ? <Loader2 className="animate-spin" /> : <Check />}
-                Accept {plural(picked.length, 'ticked link')}
+                {t.groups.accept(picked.length)}
               </Button>
             )}
           </div>
@@ -276,9 +276,9 @@ export const ContractGroups = ({ suggestions, contracts, actions }: ContractGrou
   return (
     <div className="space-y-3">
       {(groups.size > 8 || term) && (
-        <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find a contract" aria-label="Find a contract" />
+        <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.groups.find} aria-label={t.groups.find} />
       )}
-      {term && ![...groups.keys()].some(matches) && <p className="text-sm text-muted-foreground">No contract with open links matches.</p>}
+      {term && ![...groups.keys()].some(matches) && <p className="text-sm text-muted-foreground">{t.groups.noMatch}</p>}
       <ul className="space-y-2">
         {sorted.filter(matches).map((id) => (
           <Group key={id} contractId={id} contract={byId.get(id)} items={groups.get(id) ?? []} actions={actions} />

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { t } from '@/i18n';
 import type { Contract } from '@/types/contract';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,19 +17,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ContractSelect } from './ContractSelect';
 
-const LARGE_RUNS = {
-  backlog: {
-    title: 'Match the whole backlog?',
-    what: 'This processes every document in Paperless that has no result and no link yet.',
-  },
-  outdated: {
-    title: 'Reprocess outdated results?',
-    what: 'This processes documents again if their result came from another model or an older matcher. Open suggestions are replaced; confirmed links stay.',
-  },
-};
-
 interface ConfirmRunDialogProps {
-  scope: keyof typeof LARGE_RUNS;
+  scope: 'backlog' | 'outdated';
   model: string;
   onConfirm: () => void;
   onClose: () => void;
@@ -38,20 +28,18 @@ export const ConfirmRunDialog = ({ scope, model, onConfirm, onClose }: ConfirmRu
   <AlertDialog open onOpenChange={(open) => !open && onClose()}>
     <AlertDialogContent>
       <AlertDialogHeader>
-        <AlertDialogTitle>{LARGE_RUNS[scope].title}</AlertDialogTitle>
+        <AlertDialogTitle>{scope === 'backlog' ? t.runDialogs.backlogTitle : t.runDialogs.outdatedTitle}</AlertDialogTitle>
         <AlertDialogDescription asChild>
           <div className="space-y-2 text-left">
-            <p>{LARGE_RUNS[scope].what}</p>
-            <p className="font-medium text-foreground">The text of these documents is sent to Mistral, and that costs money.</p>
-            <p>
-              Rough estimate: $3 for 3,200 documents with the small model. This server uses {model}. You can stop the run at any time.
-            </p>
+            <p>{scope === 'backlog' ? t.runDialogs.backlogText : t.runDialogs.outdatedText}</p>
+            <p className="font-medium text-foreground">{t.runDialogs.costs}</p>
+            <p>{t.runDialogs.estimate(model)}</p>
           </div>
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
-        <AlertDialogCancel>Cancel</AlertDialogCancel>
-        <AlertDialogAction onClick={onConfirm}>Send to Mistral and start</AlertDialogAction>
+        <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+        <AlertDialogAction onClick={onConfirm}>{t.runDialogs.start}</AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>
@@ -70,22 +58,19 @@ export const ReprocessContractDialog = ({ contracts, initialId = '', onConfirm, 
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Reprocess a contract</DialogTitle>
-          <DialogDescription>
-            Matches all documents again that are suggested for or linked to this contract. Their text is sent to Mistral, and that costs a little
-            money. Open suggestions are replaced; confirmed links stay.
-          </DialogDescription>
+          <DialogTitle>{t.runDialogs.contractTitle}</DialogTitle>
+          <DialogDescription>{t.runDialogs.contractText}</DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
-          <Label htmlFor="reprocess-contract">Contract</Label>
+          <Label htmlFor="reprocess-contract">{t.common.contract}</Label>
           <ContractSelect id="reprocess-contract" contracts={contracts} value={contractId} onChange={setContractId} />
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button disabled={!contractId} onClick={() => onConfirm(contractId)}>
-            Send to Mistral and start
+            {t.runDialogs.start}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -105,20 +90,20 @@ export const FindDocumentDialog = ({ onFind, onClose }: { onFind: (documentId: n
       <DialogContent>
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
-            <DialogTitle>Find a document</DialogTitle>
-            <DialogDescription>Shows what the matcher did with it. From there you can process it again.</DialogDescription>
+            <DialogTitle>{t.runDialogs.findTitle}</DialogTitle>
+            <DialogDescription>{t.runDialogs.findText}</DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5">
-            <Label htmlFor="find-document">Paperless document number</Label>
+            <Label htmlFor="find-document">{t.runDialogs.findLabel}</Label>
             <Input id="find-document" inputMode="numeric" value={value} onChange={(event) => setValue(event.target.value)} />
-            <p className="text-xs text-muted-foreground">The number in the address of the document page in Paperless.</p>
+            <p className="text-xs text-muted-foreground">{t.runDialogs.findHint}</p>
           </div>
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit" disabled={!documentId}>
-              Show history
+              {t.runDialogs.showHistory}
             </Button>
           </DialogFooter>
         </form>

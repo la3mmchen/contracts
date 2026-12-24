@@ -4,6 +4,7 @@ import { getFrequencyDisplayName } from '@/config/frequencies';
 import { getStatusDisplayName } from '@/config/statuses';
 import { formatCurrency } from '@/lib/currencyFormatter';
 import { formatDate } from '@/lib/dates';
+import { t } from '@/i18n';
 
 export interface FieldChange {
   key: string;
@@ -12,17 +13,16 @@ export interface FieldChange {
   to: string;
 }
 
-const LABELS: Record<string, string> = {
-  contractId: 'Contract ID',
-  familyMember: 'Person',
-  contactInfo: 'Contact',
-  customFields: 'Custom fields',
-  paperlessTag: 'Paperless tag',
-  paperlessCorrespondent: 'Paperless correspondent',
+/** Fields the matcher can suggest. */
+const labelFor = (key: string): string => {
+  const { fields } = t;
+  const labels: Record<string, string> = {
+    ...fields,
+    contactInfo: fields.contact,
+    familyMember: fields.person,
+  };
+  return labels[key] ?? key.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, (c) => c.toUpperCase());
 };
-
-const labelFor = (key: string) =>
-  LABELS[key] ?? key.replace(/([A-Z])/g, ' $1').toLowerCase().replace(/^./, (c) => c.toUpperCase());
 
 const formatValue = (key: string, value: unknown, currency: string): string => {
   if (value === undefined || value === null || value === '') return '–';
@@ -39,7 +39,7 @@ const formatValue = (key: string, value: unknown, currency: string): string => {
     case 'frequency':
       return getFrequencyDisplayName(String(value));
   }
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'boolean') return value ? t.common.yes : t.common.no;
   if (Array.isArray(value)) return value.join(', ') || '–';
   if (typeof value === 'object') {
     return Object.entries(value).filter(([, v]) => v).map(([k, v]) => `${labelFor(k)}: ${v}`).join(', ') || '–';

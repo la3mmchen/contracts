@@ -46,6 +46,8 @@ services:
     environment:
       API_URL: "https://contracts.yourdomain.com/api"
       APP_NAME: "contracts"
+      # Language of the app: "en" or "de"
+      LANGUAGE: "en"
       # Contract Categories (comma-separated)
       CONTRACTS_CATEGORIES: "subscription,insurance,utilities,rent,services,software,maintenance,other"
       # Contract Statuses (comma-separated)
@@ -92,6 +94,7 @@ The application supports the following environment variables for customization:
 | `CONTRACTS_STATUSES` | Contract status options | `active,expired,cancelled,terminated,closed` |
 | `CONTRACTS_FREQUENCIES` | Payment frequency options | `monthly,quarterly,yearly,weekly,bi-weekly,one-time` |
 | `CONTRACTS_CURRENCIES` | Supported currencies (EUR is default) | `EUR,USD,GBP,CAD,AUD,JPY,CHF,SEK,NOK,DKK` |
+| `LANGUAGE` | Language of the app: English, or German with `de` | `en` |
 
 **Note:** All values are comma-separated strings. If an environment variable is not set, the application will use the default values listed above. The default currency for new contracts is EUR.
 
@@ -261,6 +264,7 @@ The API provides endpoints for:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `APP_NAME` | `contracts` | Application title displayed in header |
+| `LANGUAGE` | `en` | Language of the app, also for dates and amounts. Values that start with `de` mean German, everything else English. Your own texts and categories stay as you entered them. |
 | `CONTRACTS_CATEGORIES` | `subscription,insurance,utilities,rent,services,software,maintenance,other` | Comma-separated list of contract categories |
 | `CONTRACTS_STATUSES` | `active,expired,cancelled,terminated,closed` | Comma-separated list of contract statuses |
 | `CONTRACTS_FREQUENCIES` | `monthly,quarterly,yearly,weekly,bi-weekly,one-time` | Comma-separated list of payment frequencies |

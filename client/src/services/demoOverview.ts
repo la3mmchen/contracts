@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import type { Contract } from '@/types/contract';
 import { getMonthlyAmount, isIncome } from '@/lib/cost';
 import { ApiError } from './api';
@@ -29,18 +30,24 @@ const isoIn = (days: number) => new Date(Date.now() + days * DAY).toISOString().
 const round = (value: number) => Math.round(value * 100) / 100;
 const same = (a?: string | null, b?: string | null) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
 
-const need = (group: string, id: string, label: string, scope: Need['scope'], importance: Need['importance']): Need => ({ group, id, label, scope, importance });
-const DEFAULT_NEEDS: Need[] = [
-  need('Insurance', 'health', 'Health insurance', 'person', 'essential'),
-  need('Insurance', 'liability', 'Personal liability', 'person', 'essential'),
-  need('Insurance', 'disability', 'Occupational disability', 'person', 'recommended'),
-  need('Insurance', 'accident', 'Accident insurance', 'person', 'optional'),
-  need('Insurance', 'contents', 'Home contents', 'household', 'recommended'),
-  need('Home', 'housing', 'Rent or mortgage', 'household', 'recommended'),
-  need('Home', 'electricity', 'Electricity', 'household', 'essential'),
-  need('Connectivity', 'internet', 'Internet', 'household', 'recommended'),
-  need('Connectivity', 'mobile', 'Mobile phone', 'person', 'optional'),
-];
+/** Only called when needed: the language is not known yet while this file loads. */
+const getDefaultNeeds = (): Need[] => {
+  const { groups, ...labels } = t.demoNeeds;
+  const need = (group: keyof typeof groups, id: keyof typeof labels, scope: Need['scope'], importance: Need['importance']): Need => ({
+    group: groups[group], id, label: labels[id], scope, importance,
+  });
+  return [
+    need('insurance', 'health', 'person', 'essential'),
+    need('insurance', 'liability', 'person', 'essential'),
+    need('insurance', 'disability', 'person', 'recommended'),
+    need('insurance', 'accident', 'person', 'optional'),
+    need('insurance', 'contents', 'household', 'recommended'),
+    need('home', 'housing', 'household', 'recommended'),
+    need('home', 'electricity', 'household', 'essential'),
+    need('connectivity', 'internet', 'household', 'recommended'),
+    need('connectivity', 'mobile', 'person', 'optional'),
+  ];
+};
 
 const extra = (c: Pick<Contract, 'id' | 'name' | 'company' | 'category'> & Partial<Contract>): Contract => ({
   contractId: c.id.toUpperCase(),
@@ -113,7 +120,8 @@ const pending: DemoProposal[] = [
   }),
 ];
 
-let needs = DEFAULT_NEEDS;
+/** null: the default list. */
+let savedNeeds: Need[] | null = null;
 let people: Person[] = [{ name: 'Family', shared: true }];
 const marks = new Map<string, CellMark>([['mobile|sarah', 'elsewhere']]);
 const markKey = (needId: string, person: string | null) => `${needId}|${(person ?? '').trim().toLowerCase()}`;
@@ -160,6 +168,7 @@ const findProposal = (id: string): DemoProposal => {
 };
 
 const build = (): Overview => {
+  const needs = savedNeeds ?? getDefaultNeeds();
   const active = demoContracts.filter((c) => c.status === 'active');
   const everyone = allPeople();
   const isShared = (name?: string) => !name?.trim() || everyone.some((p) => p.shared && same(p.name, name));
@@ -334,7 +343,7 @@ export const demoOverview = {
   },
 
   configure(settings: OverviewSettings): void {
-    if (settings.needs !== undefined) needs = settings.needs ?? DEFAULT_NEEDS;
+    if (settings.needs !== undefined) savedNeeds = settings.needs;
     if (settings.people) people = settings.people;
   },
 };

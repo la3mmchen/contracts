@@ -1,3 +1,5 @@
+import { language, t } from '@/i18n';
+
 /**
  * Currency formatting utility
  * Formats amounts based on currency code with appropriate symbols and formatting
@@ -76,19 +78,19 @@ export const formatCurrency = (amount: number | undefined | null, currency: stri
   const symbol = currencySymbols[currency.toUpperCase()] || currency;
   
   // Format the amount with appropriate decimal places
-  const formattedAmount = (amount ?? 0).toLocaleString('en-US', {
+  const formattedAmount = (amount ?? 0).toLocaleString(language, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
 
-  return `${symbol}${formattedAmount}`;
+  return t.formats.money(symbol, formattedAmount);
 };
 
 /**
  * Format currency amount without the currency symbol
  */
 export const formatAmount = (amount: number | undefined | null): string => {
-  return (amount ?? 0).toLocaleString('en-US', {
+  return (amount ?? 0).toLocaleString(language, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });

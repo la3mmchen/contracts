@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, ChevronDown, ExternalLink, RotateCcw, X } from 'lucide-react';
+import { t } from '@/i18n';
 import type { AttentionItem, Proposal } from '@/services/overviewService';
 import { formatPayment } from '@/lib/cost';
-import { describeAttention, GROUP_TITLES, GROUPED_TYPES, isGrouped, type GroupedType } from '@/lib/overview';
-import { plural } from '@/lib/matching';
+import { describeAttention, GROUPED_TYPES, isGrouped, type GroupedType } from '@/lib/overview';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/Panel';
@@ -23,7 +23,7 @@ interface AttentionProps {
 }
 
 const titleOf = (item: AttentionItem) =>
-  item.type === 'missing-contracts' ? `${plural(item.count ?? 0, 'possible contract')} missing in the app` : (item.contractName ?? 'Contract');
+  item.type === 'missing-contracts' ? t.attention.missing(item.count ?? 0) : (item.contractName ?? t.common.contract);
 
 const Entry = ({ item, action, children }: { item: AttentionItem; action: ReactNode; children?: ReactNode }) => (
   <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
@@ -53,21 +53,21 @@ export const AttentionSection = ({ items, dismissed, busy, onReview, onEdit, onD
     if (item.proposal) {
       return (
         <Button size="sm" variant="outline" className={buttonClass} onClick={() => onReview([item.proposal!])}>
-          Review
+          {t.attention.review}
         </Button>
       );
     }
     if (item.type === 'incomplete') {
       return (
         <Button size="sm" variant="outline" className={buttonClass} onClick={() => onEdit(item.contractId!)}>
-          Complete
+          {t.attention.complete}
         </Button>
       );
     }
     if (item.type === 'missing-contracts') {
       return (
         <Button size="sm" variant="outline" className={buttonClass} asChild>
-          <Link to="/missing-contracts">Look</Link>
+          <Link to="/missing-contracts">{t.attention.look}</Link>
         </Button>
       );
     }
@@ -75,7 +75,7 @@ export const AttentionSection = ({ items, dismissed, busy, onReview, onEdit, onD
       return (
         <Button size="sm" variant="outline" className={buttonClass} asChild>
           <a href={item.paperlessUrl} target="_blank" rel="noopener noreferrer">
-            Open document
+            {t.attention.openDocument}
             <ExternalLink />
           </a>
         </Button>
@@ -84,7 +84,7 @@ export const AttentionSection = ({ items, dismissed, busy, onReview, onEdit, onD
     return (
       <Button size="sm" variant="outline" className={buttonClass} asChild>
         <ContractLink id={item.contractId!} className="hover:no-underline">
-          Open contract
+          {t.common.openContract}
         </ContractLink>
       </Button>
     );
@@ -96,7 +96,7 @@ export const AttentionSection = ({ items, dismissed, busy, onReview, onEdit, onD
       action={
         <>
           {actionFor(item)}
-          <Button size="icon" variant="ghost" disabled={busy} aria-label={`Hide: ${titleOf(item)}`} title="Hide" onClick={() => onDismiss(item, true)}>
+          <Button size="icon" variant="ghost" disabled={busy} aria-label={t.attention.hideNamed(titleOf(item))} title={t.attention.hide} onClick={() => onDismiss(item, true)}>
             <X />
           </Button>
         </>
@@ -111,11 +111,11 @@ export const AttentionSection = ({ items, dismissed, busy, onReview, onEdit, onD
   );
 
   return (
-    <Panel title="Needs attention" flush>
+    <Panel title={t.attention.title} flush>
       {items.length === 0 && (
         <p className="flex items-center gap-2 px-4 py-4 text-sm">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
-          Nothing right now.
+          {t.attention.nothing}
         </p>
       )}
       <ul className="divide-y">{visible.map(renderEntry)}</ul>
@@ -125,7 +125,7 @@ export const AttentionSection = ({ items, dismissed, busy, onReview, onEdit, onD
           className="min-h-11 w-full border-t px-4 text-left text-sm font-medium text-primary hover:bg-accent/60"
           onClick={() => setShowAll(!showAll)}
         >
-          {showAll ? 'Show fewer' : `Show all ${single.length}`}
+          {showAll ? t.common.showFewer : t.common.showAll(single.length)}
         </button>
       )}
 
@@ -140,7 +140,7 @@ export const AttentionSection = ({ items, dismissed, busy, onReview, onEdit, onD
               onClick={() => setOpenGroup(open ? null : type)}
               className="flex min-h-11 w-full items-center gap-2 px-4 py-2 text-left text-sm text-muted-foreground hover:bg-accent/60"
             >
-              <span className="min-w-0 flex-1">{GROUP_TITLES[type](entries.length)}</span>
+              <span className="min-w-0 flex-1">{t.attention.groups[type](entries.length)}</span>
               <ChevronDown className={cn('h-4 w-4 shrink-0 transition-transform', open && 'rotate-180')} />
             </button>
             {open && (
@@ -148,7 +148,7 @@ export const AttentionSection = ({ items, dismissed, busy, onReview, onEdit, onD
                 {proposals.length > 1 && (
                   <div className="px-4 pb-3">
                     <Button size="sm" className={buttonClass} onClick={() => onReview(proposals)}>
-                      Review one by one
+                      {t.attention.reviewAll}
                     </Button>
                   </div>
                 )}
@@ -160,7 +160,7 @@ export const AttentionSection = ({ items, dismissed, busy, onReview, onEdit, onD
       })}
 
       {dismissed.length > 0 && (
-        <Disclosure title={`${dismissed.length.toLocaleString('en')} hidden`} className="border-t px-4">
+        <Disclosure title={t.attention.hiddenCount(dismissed.length)} className="border-t px-4">
           <ul className="-mx-4 divide-y border-t">
             {dismissed.map((item) => (
               <Entry
@@ -169,7 +169,7 @@ export const AttentionSection = ({ items, dismissed, busy, onReview, onEdit, onD
                 action={
                   <Button size="sm" variant="outline" className={buttonClass} disabled={busy} onClick={() => onDismiss(item, false)}>
                     <RotateCcw />
-                    Bring back
+                    {t.attention.bringBack}
                   </Button>
                 }
               />

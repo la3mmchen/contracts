@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { format } from 'date-fns';
 import { Pencil } from 'lucide-react';
+import { t } from '@/i18n';
 import { Contract } from '@/types/contract';
+import { formatDateTime } from '@/lib/dates';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Panel } from '@/components/Panel';
@@ -12,14 +13,6 @@ interface NotesSectionProps {
 }
 
 const HISTORY_LIMIT = 5;
-
-const formatTimestamp = (timestamp: string) => {
-  try {
-    return format(new Date(timestamp), 'd MMM yyyy, HH:mm');
-  } catch {
-    return timestamp;
-  }
-};
 
 export const NotesSection = ({ contract, onUpdate }: NotesSectionProps) => {
   const [draft, setDraft] = useState<string | null>(null);
@@ -43,10 +36,10 @@ export const NotesSection = ({ contract, onUpdate }: NotesSectionProps) => {
 
   return (
     <Panel
-      title="Notes"
+      title={t.fields.notes}
       action={
         draft === null && (
-          <Button variant="ghost" size="icon" aria-label="Edit notes" onClick={() => setDraft(contract.notes || '')}>
+          <Button variant="ghost" size="icon" aria-label={t.notes.edit} onClick={() => setDraft(contract.notes || '')}>
             <Pencil />
           </Button>
         )
@@ -56,7 +49,7 @@ export const NotesSection = ({ contract, onUpdate }: NotesSectionProps) => {
         <div className="space-y-2">
           <Textarea
             autoFocus
-            aria-label="Notes"
+            aria-label={t.fields.notes}
             rows={5}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -66,14 +59,14 @@ export const NotesSection = ({ contract, onUpdate }: NotesSectionProps) => {
           />
           <div className="flex gap-2">
             <Button size="sm" onClick={() => void save()} disabled={isSaving}>
-              {isSaving ? 'Saving…' : 'Save'}
+              {isSaving ? t.notes.saving : t.common.save}
             </Button>
             <Button size="sm" variant="outline" onClick={() => setDraft(null)} disabled={isSaving}>
-              Cancel
+              {t.common.cancel}
             </Button>
             {draft && (
               <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setDraft('')} disabled={isSaving}>
-                Clear
+                {t.notes.clear}
               </Button>
             )}
           </div>
@@ -81,26 +74,26 @@ export const NotesSection = ({ contract, onUpdate }: NotesSectionProps) => {
       ) : contract.notes ? (
         <p className="whitespace-pre-wrap break-words text-sm">{contract.notes}</p>
       ) : (
-        <p className="text-sm text-muted-foreground">No notes yet.</p>
+        <p className="text-sm text-muted-foreground">{t.notes.none}</p>
       )}
 
       {history.length > 0 && (
         <details className="mt-3 border-t pt-3 text-sm">
-          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">History ({history.length})</summary>
+          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">{t.notes.history(history.length)}</summary>
           <ol className="mt-2 space-y-3">
             {history
               .slice(-HISTORY_LIMIT)
               .reverse()
               .map((entry) => (
                 <li key={entry.timestamp}>
-                  <div className="text-xs text-muted-foreground">{formatTimestamp(entry.timestamp)}</div>
-                  <p className="whitespace-pre-wrap break-words">{entry.notes || <i>Notes cleared</i>}</p>
+                  <div className="text-xs text-muted-foreground">{formatDateTime(entry.timestamp, entry.timestamp)}</div>
+                  <p className="whitespace-pre-wrap break-words">{entry.notes || <i>{t.notes.cleared}</i>}</p>
                 </li>
               ))}
           </ol>
           {history.length > HISTORY_LIMIT && (
             <p className="mt-2 text-xs text-muted-foreground">
-              Latest {HISTORY_LIMIT} of {history.length}
+              {t.notes.latest(HISTORY_LIMIT, history.length)}
             </p>
           )}
         </details>

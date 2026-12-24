@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
+import { t } from '@/i18n';
 import { Contract } from '@/types/contract';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -19,7 +20,7 @@ export const ConnectionsPanel = ({ contract, contracts, onUpdate }: ConnectionsP
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
-    <Panel title="Connections">
+    <Panel title={t.detail.connections}>
       <div className="space-y-3">
         {ids.length > 0 && (
           <ul className="space-y-1">
@@ -34,7 +35,7 @@ export const ConnectionsPanel = ({ contract, contracts, onUpdate }: ConnectionsP
                         {other.name}
                       </Link>
                     ) : (
-                      <span className="block truncate text-muted-foreground">Not found</span>
+                      <span className="block truncate text-muted-foreground">{t.detail.connectionNotFound}</span>
                     )}
                     <span className="block truncate text-xs text-muted-foreground">{cid}</span>
                   </div>
@@ -42,16 +43,16 @@ export const ConnectionsPanel = ({ contract, contracts, onUpdate }: ConnectionsP
                     <Button
                       variant="outline"
                       size="sm"
-                      title={`${other.name} does not point back to this contract yet`}
+                      title={t.detail.linkBackHint(other.name)}
                       onClick={() => onUpdate(other.id, { connections: [...(other.connections ?? []), contract.contractId] })}
                     >
-                      Link back
+                      {t.detail.linkBack}
                     </Button>
                   )}
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label={`Remove connection to ${other?.name ?? cid}`}
+                    aria-label={t.form.removeConnection(other?.name ?? cid)}
                     onClick={() => onUpdate(contract.id, { connections: ids.filter((x) => x !== cid) })}
                   >
                     <X />
@@ -62,8 +63,8 @@ export const ConnectionsPanel = ({ contract, contracts, onUpdate }: ConnectionsP
           </ul>
         )}
         <Select value="" onValueChange={(cid) => cid && onUpdate(contract.id, { connections: [...ids, cid] })}>
-          <SelectTrigger aria-label="Connect a contract" disabled={options.length === 0}>
-            <SelectValue placeholder="Connect a contract" />
+          <SelectTrigger aria-label={t.detail.connect} disabled={options.length === 0}>
+            <SelectValue placeholder={t.detail.connect} />
           </SelectTrigger>
           <SelectContent>
             {options.map((c) => (

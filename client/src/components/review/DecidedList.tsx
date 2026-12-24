@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { AlertCircle, History, Loader2, RotateCcw } from 'lucide-react';
+import { t } from '@/i18n';
+import { errorText } from '@/i18n/errors';
 import type { Contract } from '@/types/contract';
 import type { Suggestion } from '@/services/reviewService';
 import { useDecidedSuggestions } from '@/hooks/useReview';
@@ -22,14 +24,14 @@ export const DecidedList = ({ status, contracts, busy, onReopen, onHistory }: De
   const { data, isLoading, error, refetch } = useDecidedSuggestions(status);
   const [limit, setLimit] = useState(STEP);
 
-  if (isLoading) return <Loader2 className="mx-auto my-10 h-5 w-5 animate-spin text-muted-foreground" aria-label="Loading" />;
+  if (isLoading) return <Loader2 className="mx-auto my-10 h-5 w-5 animate-spin text-muted-foreground" aria-label={t.common.loading} />;
   if (error) {
     return (
       <div role="alert" className="flex items-center gap-3 rounded-lg border border-destructive/25 bg-destructive/10 px-4 py-3 text-sm">
         <AlertCircle className="h-4 w-4 shrink-0 text-destructive" />
-        <span className="flex-1">This list could not be loaded: {error.message}</span>
+        <span className="flex-1">{t.decided.loadFailed(errorText(error))}</span>
         <Button variant="outline" size="sm" onClick={() => void refetch()}>
-          Retry
+          {t.common.retry}
         </Button>
       </div>
     );
@@ -37,19 +39,17 @@ export const DecidedList = ({ status, contracts, busy, onReopen, onHistory }: De
 
   const suggestions = data?.suggestions ?? [];
   const describe = (s: Suggestion) => {
-    if (s.kind === 'new-contract') return 'Suggested as a new contract';
-    if (s.kind === 'unrelated') return 'Not a contract document';
-    return `Suggested for ${contracts.find((c) => c.id === s.contractId)?.name ?? 'a contract that no longer exists'}`;
+    if (s.kind === 'new-contract') return t.decided.asNew;
+    if (s.kind === 'unrelated') return t.suggestion.kinds.unrelated;
+    return t.decided.suggestedFor(contracts.find((c) => c.id === s.contractId)?.name);
   };
 
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        {status === 'rejected'
-          ? 'What you rejected. Reopen an entry to decide again.'
-          : 'The matcher found no contract for these. If one is wrong, open the document in Paperless or link it from the contract page.'}
+        {t.decided[status]}
       </p>
-      {suggestions.length === 0 && <p className="text-sm">Nothing here.</p>}
+      {suggestions.length === 0 && <p className="text-sm">{t.common.nothingHere}</p>}
       {suggestions.length > 0 && (
         <ul className="divide-y rounded-lg border bg-card">
           {suggestions.slice(0, limit).map((s) => (
@@ -70,10 +70,10 @@ export const DecidedList = ({ status, contracts, busy, onReopen, onHistory }: De
               {status === 'rejected' && (
                 <Button variant="outline" size="sm" disabled={busy} onClick={() => onReopen(s)}>
                   <RotateCcw />
-                  Reopen
+                  {t.decided.reopen}
                 </Button>
               )}
-              <Button variant="ghost" size="icon" onClick={() => onHistory(s.documentId)} aria-label={`History of ${documentTitle(s)}`} title="History">
+              <Button variant="ghost" size="icon" onClick={() => onHistory(s.documentId)} aria-label={t.common.historyOf(documentTitle(s))} title={t.common.history}>
                 <History />
               </Button>
             </li>

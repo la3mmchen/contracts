@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { t } from '@/i18n';
+import { errorText } from '@/i18n/errors';
 import { retryUnlessAnswered } from '@/hooks/useMatcher';
 import { toast } from '@/hooks/use-toast';
 import { useContracts } from '@/contexts/ContractsContext';
@@ -57,9 +59,9 @@ export const useDecidedCandidates = (status: 'dismissed' | 'ended') =>
 export const useFinderRuns = () => {
   const queryClient = useQueryClient();
   const onSettled = () => queryClient.invalidateQueries({ queryKey: STATUS_KEY });
-  const onError = (title: string) => (error: Error) => toast({ title, description: error.message, variant: 'destructive' });
-  const start = useMutation({ mutationFn: finderService.startRun, onSettled, onError: onError('Search not started') });
-  const stop = useMutation({ mutationFn: () => finderService.stopRun(), onSettled, onError: onError('Search not stopped') });
+  const onError = (title: string) => (error: Error) => toast({ title, description: errorText(error), variant: 'destructive' });
+  const start = useMutation({ mutationFn: finderService.startRun, onSettled, onError: onError(t.finder.searchNotStarted) });
+  const stop = useMutation({ mutationFn: () => finderService.stopRun(), onSettled, onError: onError(t.finder.searchNotStopped) });
   return { start, stop };
 };
 
@@ -87,7 +89,7 @@ export const useCandidateActions = () => {
     mutationFn: ({ id, status }: { id: string; status: CandidateStatus }) => finderService.setStatus(id, status),
     onSettled: reload,
     onError: (error) =>
-      toast({ title: 'Entry not changed', description: `${error.message}. The list has been reloaded.`, variant: 'destructive' }),
+      toast({ title: t.finder.entryNotChanged, description: t.finder.reloaded(errorText(error)), variant: 'destructive' }),
   });
   return { create, link, setStatus, isPending: create.isPending || link.isPending || setStatus.isPending };
 };

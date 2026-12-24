@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { t } from '@/i18n';
 import type { Contract } from '@/types/contract';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -15,7 +16,7 @@ export const ContractSelect = ({ id, contracts, value, onChange, disabled }: Con
   return (
     <Select value={contracts.some((c) => c.id === value) ? value : ''} onValueChange={(next) => next && onChange(next)} disabled={disabled}>
       <SelectTrigger id={id} className="h-9 max-md:h-10">
-        <SelectValue placeholder="Choose a contract" />
+        <SelectValue placeholder={t.suggestion.choose} />
       </SelectTrigger>
       <SelectContent>
         {sorted.map((c) => (

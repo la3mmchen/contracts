@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ChevronDown } from 'lucide-react';
+import { t } from '@/i18n';
 import { Contract } from '@/types/contract';
 import { isValidCategory } from '@/lib/utils';
 
@@ -37,7 +38,7 @@ const AttentionItem = ({ title, contracts }: { title: string; contracts: Contrac
           {!showAll && contracts.length > PREVIEW && (
             <li>
               <button type="button" className="py-1 font-medium text-destructive hover:underline" onClick={() => setShowAll(true)}>
-                Show {contracts.length - PREVIEW} more
+                {t.list.more(contracts.length - PREVIEW)}
               </button>
             </li>
           )}
@@ -51,12 +52,11 @@ export const AttentionList = ({ contracts }: { contracts: Contract[] }) => {
   const expired = contracts.filter((c) => c.status === 'expired');
   const invalid = contracts.filter((c) => !isValidCategory(c.category));
   if (expired.length + invalid.length === 0) return null;
-  const count = (n: number) => `${n} ${n === 1 ? 'contract' : 'contracts'}`;
 
   return (
     <div className="space-y-2">
-      <AttentionItem title={`${count(expired.length)} expired`} contracts={expired} />
-      <AttentionItem title={`${count(invalid.length)} with a category that no longer exists`} contracts={invalid} />
+      <AttentionItem title={t.list.expired(expired.length)} contracts={expired} />
+      <AttentionItem title={t.list.invalidCategory(invalid.length)} contracts={invalid} />
     </div>
   );
 };

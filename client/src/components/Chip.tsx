@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { t } from '@/i18n';
 import type { Contract } from '@/types/contract';
 import { getStatusDisplayName } from '@/config/statuses';
 import { cn } from '@/lib/utils';
@@ -48,7 +49,7 @@ const STATUS_TONES: Record<Contract['status'], Tone> = {
 };
 
 export const StatusChip = ({ status, onClick }: { status: Contract['status']; onClick?: () => void }) => (
-  <Chip tone={STATUS_TONES[status]} onClick={onClick} title={onClick ? 'Filter by status' : undefined}>
+  <Chip tone={STATUS_TONES[status]} onClick={onClick} title={onClick ? t.chips.byStatus : undefined}>
     {getStatusDisplayName(status)}
   </Chip>
 );
