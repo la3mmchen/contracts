@@ -1,6 +1,8 @@
 import path from 'path';
 import { extractFinding } from '../finder/extract';
 import { Finder } from '../finder/finder';
+import { assignNeeds, readFacts } from '../overview/ask';
+import { Overview } from '../overview/service';
 import { matchDocument } from './match';
 import { Matcher } from './matcher';
 import { PaperlessSource } from './paperlessSource';
@@ -8,8 +10,8 @@ import { MatchStore } from './store';
 
 const trimSlash = (value: string) => value.replace(/\/+$/, '');
 
-/** Build matcher and contract finder from the environment. Without a Mistral key both stay off. */
-export function createMatcher(env: NodeJS.ProcessEnv = process.env): { matcher: Matcher; finder: Finder } {
+/** Build everything that uses Mistral from the environment. Without a key, nothing is analysed. */
+export function createMatcher(env: NodeJS.ProcessEnv = process.env): { matcher: Matcher; finder: Finder; overview: Overview } {
   const dataDir = env.CONTRACTS_DATA_DIR || path.join(process.cwd(), 'data');
   const { PAPERLESS_URL, PAPERLESS_API_TOKEN, MISTRAL_API_KEY } = env;
   const baseUrl = trimSlash(env.MISTRAL_BASE_URL || 'https://api.mistral.ai/v1');
@@ -42,5 +44,14 @@ export function createMatcher(env: NodeJS.ProcessEnv = process.env): { matcher: 
     source: createSource(),
     extract: MISTRAL_API_KEY ? (doc, model) => extractFinding(doc, { apiKey: MISTRAL_API_KEY, model, baseUrl }) : null,
   });
-  return { matcher, finder };
+  const overview = new Overview({
+    ...shared,
+    dir: path.join(dir, 'overview'),
+    matcher,
+    finder,
+    source: createSource(),
+    assign: MISTRAL_API_KEY ? (items, needs, model) => assignNeeds(items, needs, { apiKey: MISTRAL_API_KEY, model, baseUrl }) : null,
+    read: MISTRAL_API_KEY ? (doc, contract, model) => readFacts(doc, contract, { apiKey: MISTRAL_API_KEY, model, baseUrl }) : null,
+  });
+  return { matcher, finder, overview };
 }

@@ -18,6 +18,21 @@ export interface DocumentLink {
   linkedAt: string;
 }
 
+export const DIRECTIONS = ['expense', 'income'] as const;
+export type Direction = (typeof DIRECTIONS)[number];
+
+export const NOTICE_UNITS = ['days', 'weeks', 'months'] as const;
+export const NOTICE_TARGETS = ['term-end', 'month-end', 'quarter-end', 'year-end', 'any-time'] as const;
+
+/** When and how the contract can be cancelled. */
+export interface ContractTerms {
+  termEnd?: string; // end of the current or minimum term, YYYY-MM-DD
+  noticeValue?: number;
+  noticeUnit?: (typeof NOTICE_UNITS)[number];
+  noticeTo?: (typeof NOTICE_TARGETS)[number];
+  renewalMonths?: number; // 0: runs on without a new fixed term
+}
+
 export interface Contract {
   id: string;
   contractId: string;
@@ -54,6 +69,10 @@ export interface Contract {
   paperlessCorrespondent?: string; // Custom Paperless correspondent name (falls back to company)
   connections?: string[]; // Array of contractIds for connected contracts
   documents?: DocumentLink[]; // Stored links to Paperless documents
+  direction?: Direction; // Who pays: income brings money. Not set means expense; the amount stays positive
+  needs?: string[]; // Confirmed needs it covers, see overview; empty: none of them
+  coveredPersons?: string[]; // Who else is covered, besides familyMember
+  terms?: ContractTerms;
   createdAt: string;
   updatedAt: string;
 }
@@ -95,6 +114,10 @@ export interface CreateContractRequest {
   paperlessCorrespondent?: string; // Custom Paperless correspondent name (falls back to company)
   connections?: string[]; // Array of contractIds for connected contracts
   documents?: DocumentLink[]; // Only used when restoring a backup
+  direction?: Direction;
+  needs?: string[];
+  coveredPersons?: string[];
+  terms?: ContractTerms;
 }
 
 export interface UpdateContractRequest extends Partial<CreateContractRequest> {

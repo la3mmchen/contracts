@@ -191,6 +191,10 @@ class ContractService {
       paperlessCorrespondent: data.paperlessCorrespondent,
       connections: data.connections,
       documents: data.documents,
+      direction: data.direction,
+      needs: data.needs,
+      coveredPersons: data.coveredPersons,
+      terms: data.terms,
       createdAt: now,
       updatedAt: now,
     };
@@ -245,6 +249,20 @@ class ContractService {
       contract.documents = documents.filter((link) => link.documentId !== documentId);
       await this.saveContractToFile(contract);
       return true;
+    });
+  }
+
+  /** Store what kind of contract it is. Leaves `updatedAt` alone, like links. */
+  async classify(
+    id: string,
+    changes: Pick<Contract, 'needs' | 'coveredPersons' | 'direction'>
+  ): Promise<Contract | null> {
+    return this.withLock(id, async () => {
+      const contract = await this.loadContractFromFile(id);
+      if (!contract) return null;
+      const updated = { ...contract, ...changes };
+      await this.saveContractToFile(updated);
+      return updated;
     });
   }
 

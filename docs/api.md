@@ -25,7 +25,8 @@ All endpoints below (except `/api/health` and `/api/auth/*`) require authenticat
 
 See [document-links.md](document-links.md) for the format and the review inbox, and
 [matcher.md](matcher.md) for matching documents to contracts,
-and [contract-finder.md](contract-finder.md) for finding contracts that are missing.
+[contract-finder.md](contract-finder.md) for finding contracts that are missing,
+and [overview.md](overview.md) for the start page, income, needs and deadlines.
 
 ### Search & Filtering
 - `GET /api/contracts?search=query` - Search contracts
