@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
 import ContractDetail from "./pages/ContractDetail";
 import CoverageMatrix from "./pages/CoverageMatrix";
+import MissingContracts from "./pages/MissingContracts";
 import Review from "./pages/Review";
 import NotFound from "./pages/NotFound";
 import { AppShell } from "@/components/layout/AppShell";
@@ -34,6 +35,7 @@ const App = () => (
                     <Route path="/" element={<Index />} />
                     <Route path="/contract/:id" element={<ContractDetail />} />
                     <Route path="/review" element={<Review />} />
+                    <Route path="/missing-contracts" element={<MissingContracts />} />
                     <Route path="/coverage-matrix" element={<CoverageMatrix />} />
                     {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                     <Route path="*" element={<NotFound />} />

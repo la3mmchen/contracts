@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { Download, FileText, Inbox, Info, LogOut, Menu, Plus, ShieldCheck, Upload, type LucideIcon } from 'lucide-react';
+import { Download, FileText, Inbox, Info, LogOut, Menu, Plus, SearchCheck, ShieldCheck, Upload, type LucideIcon } from 'lucide-react';
 import { appConfig } from '@/config/app';
 import { useAuth } from '@/contexts/AuthContext';
 import { useContracts } from '@/contexts/ContractsContext';
 import { useContractDialogs } from '@/contexts/ContractDialogsContext';
+import { useFinderStatus } from '@/hooks/useFinder';
 import { useMatcherStatus } from '@/hooks/useMatcher';
 import { useSuggestions } from '@/hooks/useReview';
 import { smartApi } from '@/services/smartApi';
@@ -21,9 +22,10 @@ interface NavItem {
   isActive: (path: string) => boolean;
 }
 
-const NAV: Record<'contracts' | 'review' | 'coverage', NavItem> = {
+const NAV: Record<'contracts' | 'review' | 'missing' | 'coverage', NavItem> = {
   contracts: { to: '/', label: 'Contracts', icon: FileText, isActive: (p) => p === '/' || p.startsWith('/contract/') },
   review: { to: '/review', label: 'Review', icon: Inbox, isActive: (p) => p === '/review' },
+  missing: { to: '/missing-contracts', label: 'Missing', icon: SearchCheck, isActive: (p) => p === '/missing-contracts' },
   coverage: { to: '/coverage-matrix', label: 'Coverage', icon: ShieldCheck, isActive: (p) => p === '/coverage-matrix' },
 };
 
@@ -38,7 +40,7 @@ const Counter = ({ count, problem, className }: { count: number; problem?: boole
       )}
     >
       {problem ? '!' : count.toLocaleString('en')}
-      <span className="sr-only">{problem ? ' Matcher problem' : ' open'}</span>
+      <span className="sr-only">{problem ? ' Problem' : ' open'}</span>
     </span>
   ) : null;
 
@@ -93,6 +95,8 @@ export const AppShell = () => {
   const { openCount, error: inboxError } = useSuggestions();
   const matcher = useMatcherStatus();
   const matcherProblem = !!inboxError || !!matcher.error || !!matcher.data?.error;
+  const { data: finder, error: finderError } = useFinderStatus();
+  const finderProblem = !!finderError || !!finder?.error;
   const [isDemo, setIsDemo] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -161,6 +165,9 @@ export const AppShell = () => {
         <nav aria-label="Main" className="space-y-1">
           <SideLink item={NAV.contracts} path={pathname} />
           <SideLink item={NAV.review} path={pathname} count={openCount} problem={matcherProblem} />
+          {(finder || finderError) && (
+            <SideLink item={NAV.missing} path={pathname} count={finder?.counts.open} problem={finderProblem} />
+          )}
           <SideLink item={NAV.coverage} path={pathname} />
         </nav>
         <div className="mt-auto space-y-1 border-t pt-3">{tools}</div>
@@ -181,7 +188,12 @@ export const AppShell = () => {
       <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t bg-card md:hidden">
         <div className="grid grid-cols-5">
           <TabLink item={NAV.contracts} path={pathname} />
-          <TabLink item={NAV.review} path={pathname} count={openCount} problem={matcherProblem} />
+          <TabLink
+            item={{ ...NAV.review, isActive: (p) => NAV.review.isActive(p) || NAV.missing.isActive(p) }}
+            path={pathname}
+            count={openCount}
+            problem={matcherProblem || finderProblem}
+          />
           <button
             type="button"
             onClick={() => openAdd()}

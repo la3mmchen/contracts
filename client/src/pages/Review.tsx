@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { AlertCircle, FileSearch, Inbox, Loader2, MoreHorizontal, Play, RefreshCw, Tags } from 'lucide-react';
 import type { DocumentRole } from '@/types/contract';
 import type { AcceptOptions, Suggestion } from '@/services/reviewService';
 import type { MatcherStatus, RunRequest } from '@/services/matcherService';
 import { useContracts } from '@/contexts/ContractsContext';
 import { useContractDialogs } from '@/contexts/ContractDialogsContext';
+import { useFinderStatus } from '@/hooks/useFinder';
 import { useMatcherRuns, useMatcherStatus } from '@/hooks/useMatcher';
 import { useSuggestionActions, useSuggestions } from '@/hooks/useReview';
 import { toast } from '@/hooks/use-toast';
@@ -14,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ToastAction } from '@/components/ui/toast';
 import { ContractGroups, type Skipped } from '@/components/review/ContractGroups';
+import { InboxSwitch } from '@/components/finder/InboxSwitch';
 import { DecidedList } from '@/components/review/DecidedList';
 import { HistoryDialog } from '@/components/review/HistoryDialog';
 import { MatcherPanel } from '@/components/review/MatcherPanel';
@@ -63,6 +66,7 @@ const Review = () => {
   const { suggestions, available, hasNew, isLoading, isFetching, error, refetch } = useSuggestions();
   const { accept, acceptMany, reject, reopen, isPending } = useSuggestionActions();
   const matcher = useMatcherStatus();
+  const finder = useFinderStatus();
   const runs = useMatcherRuns();
   const [chosen, setChosen] = useState<View | null>(null);
   // By contract. Kept here, so the reasons stay visible when a group is finished.
@@ -233,6 +237,15 @@ const Review = () => {
           ))}
         </div>
         {view === undefined && <Empty {...describeEmpty(status, !!matcher.error)} />}
+        {view === 'new' && finder.data && (
+          <p className="text-sm text-muted-foreground">
+            Single documents without a contract. For a list grouped by provider, see{' '}
+            <Link to="/missing-contracts" className="text-primary underline">
+              Missing contracts
+            </Link>
+            .
+          </p>
+        )}
         {(view === 'check' || view === 'new') && (
           <SuggestionList key={view} suggestions={open[view]} contracts={contracts} renderCard={card} />
         )}
@@ -268,7 +281,8 @@ const Review = () => {
 
   return (
     <div className="space-y-5">
-      <header className="flex items-start justify-between gap-3">
+      <InboxSwitch />
+      <header className="flex items-start justify-between gap-3 md:!mt-0">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Review</h1>
           <p className="mt-1 text-sm text-muted-foreground">
