@@ -10,8 +10,11 @@ import {
   buildSessionCookie,
   buildClearSessionCookie,
 } from '../services/authService';
+import { LoginLimiter } from '../services/loginLimiter';
 
 export const authRoutes = Router();
+
+const loginLimiter = new LoginLimiter();
 
 // GET /api/auth/status - Report whether auth is enabled and the caller is authenticated
 authRoutes.get('/status', (req: Request, res: Response) => {
@@ -30,11 +33,20 @@ authRoutes.post('/login', (req: Request, res: Response) => {
     return res.json({ authenticated: true, authEnabled: false });
   }
 
+  // Checked before the password, so a blocked client learns nothing.
+  const retryAfter = loginLimiter.retryAfter(req.ip);
+  if (retryAfter > 0) {
+    res.setHeader('Retry-After', String(retryAfter));
+    return res.status(429).json({ error: 'Too many failed logins' });
+  }
+
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   if (!password || !verifyPassword(password)) {
+    loginLimiter.recordFailure(req.ip);
     return res.status(401).json({ error: 'Invalid password' });
   }
 
+  loginLimiter.recordSuccess(req.ip);
   const token = createToken();
   res.setHeader('Set-Cookie', buildSessionCookie(token));
   return res.json({ authenticated: true, authEnabled: true });

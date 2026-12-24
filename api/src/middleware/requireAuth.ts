@@ -29,9 +29,8 @@ const extractApiToken = (req: Request): string | undefined => {
  * Protects routes with either a shared-password session cookie (browser) or a
  * machine-client API token (automation).
  *
- * When APP_PASSWORD is not configured, auth is disabled and requests pass
- * through unchanged (backwards compatible with reverse-proxy basic-auth and
- * local development).
+ * With AUTH_DISABLED=true and no APP_PASSWORD, requests pass through unchanged
+ * (reverse-proxy basic-auth and local development).
  */
 export const requireAuth = (req: Request, res: Response, next: NextFunction) => {
   if (!isAuthEnabled()) {

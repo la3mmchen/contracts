@@ -22,6 +22,8 @@ interface TokenPayload {
 const base64url = (input: Buffer | string): string =>
   Buffer.from(input).toString('base64url');
 
+const ephemeralSecret = crypto.randomBytes(32).toString('hex');
+
 const getSecret = (): string => {
   const secret = process.env.SESSION_SECRET;
   if (secret && secret.length > 0) {
@@ -33,21 +35,45 @@ const getSecret = (): string => {
   if (password && password.length > 0) {
     return `derived:${password}`;
   }
-  // Last-resort ephemeral secret (auth is disabled in this case anyway).
-  return 'insecure-development-secret';
+  // No password: nobody can log in, so no session may be valid either.
+  return ephemeralSecret;
 };
 
 const sign = (payload: string): string =>
   crypto.createHmac('sha256', getSecret()).update(payload).digest('base64url');
 
+const hasPassword = (): boolean => Boolean(process.env.APP_PASSWORD?.trim());
+
 /**
- * Auth is only enforced when APP_PASSWORD is configured. This keeps local
- * development and the demo build working without extra setup, and is
- * backwards-compatible with existing deployments that rely on reverse-proxy
- * basic-auth.
+ * Auth is on unless AUTH_DISABLED=true is set and there is no APP_PASSWORD.
+ * A password always wins, and a missing one never opens the API by accident.
  */
 export const isAuthEnabled = (): boolean =>
-  Boolean(process.env.APP_PASSWORD && process.env.APP_PASSWORD.length > 0);
+  hasPassword() || process.env.AUTH_DISABLED !== 'true';
+
+/** Stop the start when auth is on but nobody could log in. */
+export const assertAuthConfigured = (): void => {
+  if (isAuthEnabled() && !hasPassword()) {
+    console.error(
+      'APP_PASSWORD is not set. Set it, or set AUTH_DISABLED=true to run without a login ' +
+        '(only for local use or behind a proxy that asks for a login).'
+    );
+    process.exit(1);
+  }
+  if (!isAuthEnabled()) {
+    console.warn('AUTH_DISABLED=true: everyone who can reach this API can read and change all contracts.');
+  }
+};
+
+/** Number of reverse proxies in front of the API (TRUST_PROXY_HOPS, default 0). */
+export const trustedProxyHops = (): number => {
+  const value = process.env.TRUST_PROXY_HOPS?.trim() || '0';
+  if (!/^\d$/.test(value)) {
+    console.error('TRUST_PROXY_HOPS must be a number from 0 to 9.');
+    process.exit(1);
+  }
+  return Number(value);
+};
 
 const timingSafeEqual = (a: string, b: string): boolean => {
   const aBuf = Buffer.from(a);

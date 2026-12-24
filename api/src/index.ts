@@ -1,5 +1,4 @@
 import express from 'express';
-import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { contractRoutes } from './routes/contracts';
@@ -9,33 +8,20 @@ import { authRoutes } from './routes/auth';
 import { ingestRoutes } from './routes/ingest';
 import { requireAuth } from './middleware/requireAuth';
 import { requireIngestAuth } from './middleware/requireIngestAuth';
-import { isAuthEnabled } from './services/authService';
+import { originCheck } from './middleware/originCheck';
+import { assertAuthConfigured, isAuthEnabled, trustedProxyHops } from './services/authService';
+
+assertAuthConfigured();
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-// CORS: when cookie-based auth is used the browser must send credentials, which
-// requires an explicit (non-wildcard) origin. APP_ORIGIN can be a comma-separated
-// list of allowed origins. Falls back to reflecting the request origin.
-const allowedOrigins = (process.env.APP_ORIGIN || '')
-  .split(',')
-  .map((o) => o.trim())
-  .filter(Boolean);
+// Take the client address from X-Forwarded-For only as far as our own proxies
+// wrote it. Entries sent by the client itself are ignored.
+app.set('trust proxy', trustedProxyHops());
 
 app.use(helmet());
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      // Allow non-browser / same-origin requests (no Origin header).
-      if (!origin) return callback(null, true);
-      if (allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      return callback(new Error('Not allowed by CORS'));
-    },
-    credentials: true,
-  })
-);
+app.use(originCheck);
 app.use(morgan('combined'));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));

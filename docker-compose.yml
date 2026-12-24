@@ -5,7 +5,8 @@ services:
       context: ./api
       dockerfile: Dockerfile
     ports:
-      - "3001:3001"
+      # Only reachable from this machine, because the login is off by default.
+      - "127.0.0.1:3001:3001"
     environment:
       - PORT=3001
       - CONTRACTS_DATA_DIR=/app/data
@@ -15,9 +16,11 @@ services:
       # links opened in the browser. Falls back to PAPERLESS_URL when unset.
       - PAPERLESS_PUBLIC_URL=${PAPERLESS_PUBLIC_URL:-}
       - PAPERLESS_API_TOKEN=${PAPERLESS_API_TOKEN:-}
-      # Authentication (single shared password). Leave APP_PASSWORD empty to
-      # disable app-level auth (e.g. when using reverse-proxy basic-auth).
+      # Authentication (single shared password). This local setup runs without
+      # a login; setting APP_PASSWORD turns the login on. Without a password the
+      # API only starts because AUTH_DISABLED is "true".
       - APP_PASSWORD=${APP_PASSWORD:-}
+      - AUTH_DISABLED=${AUTH_DISABLED:-true}
       # Secret used to sign session cookies. Set to a long random string.
       # If unset, it is derived from APP_PASSWORD.
       - SESSION_SECRET=${SESSION_SECRET:-}
@@ -26,9 +29,11 @@ services:
       # APP_PASSWORD so it can be rotated separately. Only enforced when
       # APP_PASSWORD is also set.
       - API_TOKEN=${API_TOKEN:-}
-      # Comma-separated list of allowed browser origins for CORS with
-      # credentials (e.g. https://contracts.example.com). Empty = reflect origin.
-      - APP_ORIGIN=${APP_ORIGIN:-}
+      # Browser origins that may call the API, comma-separated. Needed when the
+      # UI is served from another host or port than the API, as it is here.
+      - APP_ORIGIN=${APP_ORIGIN:-http://localhost:3000}
+      # Number of reverse proxies in front of the API (0 = none).
+      - TRUST_PROXY_HOPS=${TRUST_PROXY_HOPS:-0}
       # Enables the Secure flag on session cookies (set to "production" when
       # served over HTTPS).
       - NODE_ENV=${NODE_ENV:-}
