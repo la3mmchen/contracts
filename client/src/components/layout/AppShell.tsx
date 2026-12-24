@@ -5,6 +5,7 @@ import { appConfig } from '@/config/app';
 import { useAuth } from '@/contexts/AuthContext';
 import { useContracts } from '@/contexts/ContractsContext';
 import { useContractDialogs } from '@/contexts/ContractDialogsContext';
+import { useMatcherStatus } from '@/hooks/useMatcher';
 import { useSuggestions } from '@/hooks/useReview';
 import { smartApi } from '@/services/smartApi';
 import { Button } from '@/components/ui/button';
@@ -26,20 +27,29 @@ const NAV: Record<'contracts' | 'review' | 'coverage', NavItem> = {
   coverage: { to: '/coverage-matrix', label: 'Coverage', icon: ShieldCheck, isActive: (p) => p === '/coverage-matrix' },
 };
 
-const Counter = ({ count, className }: { count: number; className?: string }) =>
-  count > 0 ? (
+/** `problem` is shown even without open entries: an empty inbox may just be a broken one. */
+const Counter = ({ count, problem, className }: { count: number; problem?: boolean; className?: string }) =>
+  count > 0 || problem ? (
     <span
       className={cn(
         'inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold tabular-nums text-primary-foreground',
+        problem && 'bg-destructive text-destructive-foreground',
         className,
       )}
     >
-      {count}
-      <span className="sr-only"> open</span>
+      {problem ? '!' : count.toLocaleString('en')}
+      <span className="sr-only">{problem ? ' Matcher problem' : ' open'}</span>
     </span>
   ) : null;
 
-const SideLink = ({ item, path, count = 0 }: { item: NavItem; path: string; count?: number }) => {
+interface NavLinkProps {
+  item: NavItem;
+  path: string;
+  count?: number;
+  problem?: boolean;
+}
+
+const SideLink = ({ item, path, count = 0, problem }: NavLinkProps) => {
   const active = item.isActive(path);
   return (
     <Link
@@ -52,12 +62,12 @@ const SideLink = ({ item, path, count = 0 }: { item: NavItem; path: string; coun
     >
       <item.icon className="h-4 w-4" />
       <span className="flex-1">{item.label}</span>
-      <Counter count={count} />
+      <Counter count={count} problem={problem} />
     </Link>
   );
 };
 
-const TabLink = ({ item, path, count = 0 }: { item: NavItem; path: string; count?: number }) => {
+const TabLink = ({ item, path, count = 0, problem }: NavLinkProps) => {
   const active = item.isActive(path);
   return (
     <Link
@@ -70,7 +80,7 @@ const TabLink = ({ item, path, count = 0 }: { item: NavItem; path: string; count
     >
       <item.icon className="h-5 w-5" />
       {item.label}
-      <Counter count={count} className="absolute left-1/2 top-0.5 ml-1.5 h-4 min-w-4 px-1 text-[10px]" />
+      <Counter count={count} problem={problem} className="absolute left-1/2 top-0.5 ml-1.5 h-4 min-w-4 px-1 text-[10px]" />
     </Link>
   );
 };
@@ -80,7 +90,9 @@ export const AppShell = () => {
   const { authEnabled, logout } = useAuth();
   const { refresh, exportContracts, importContracts } = useContracts();
   const { openAdd } = useContractDialogs();
-  const { suggestions } = useSuggestions();
+  const { openCount, error: inboxError } = useSuggestions();
+  const matcher = useMatcherStatus();
+  const matcherProblem = !!inboxError || !!matcher.error || !!matcher.data?.error;
   const [isDemo, setIsDemo] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -148,7 +160,7 @@ export const AppShell = () => {
         </Button>
         <nav aria-label="Main" className="space-y-1">
           <SideLink item={NAV.contracts} path={pathname} />
-          <SideLink item={NAV.review} path={pathname} count={suggestions.length} />
+          <SideLink item={NAV.review} path={pathname} count={openCount} problem={matcherProblem} />
           <SideLink item={NAV.coverage} path={pathname} />
         </nav>
         <div className="mt-auto space-y-1 border-t pt-3">{tools}</div>
@@ -169,7 +181,7 @@ export const AppShell = () => {
       <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t bg-card md:hidden">
         <div className="grid grid-cols-5">
           <TabLink item={NAV.contracts} path={pathname} />
-          <TabLink item={NAV.review} path={pathname} count={suggestions.length} />
+          <TabLink item={NAV.review} path={pathname} count={openCount} problem={matcherProblem} />
           <button
             type="button"
             onClick={() => openAdd()}
