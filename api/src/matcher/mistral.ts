@@ -88,7 +88,7 @@ export function describeContracts(contracts: Contract[]): string {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function complete(config: MistralConfig, body: unknown): Promise<{ content: string; usage: Usage }> {
+export async function complete(config: MistralConfig, body: unknown): Promise<{ content: string; usage: Usage }> {
   for (let attempt = 1; ; attempt++) {
     const response = await fetch(`${config.baseUrl}/chat/completions`, {
       method: 'POST',

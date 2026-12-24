@@ -511,6 +511,17 @@ export class Matcher {
     });
   }
 
+  /** The document got its contract somewhere else, e.g. in the contract finder. */
+  async settle(documentId: number, contractId: string): Promise<void> {
+    await this.ready();
+    await this.exclusive(async () => {
+      const record = this.store.get(documentId);
+      if (record?.result && record.status !== 'accepted') {
+        await this.decide(record, 'accepted', { status: 'accepted' }, contractId);
+      }
+    });
+  }
+
   // ---- Contract tags ----
 
   /** Turn the contract tags in Paperless into stored links. No AI involved. */

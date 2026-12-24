@@ -6,6 +6,7 @@ import { documentLinkRoutes } from './routes/documentLinks';
 import { paperlessRoutes } from './routes/paperless';
 import { authRoutes } from './routes/auth';
 import { createMatcher } from './matcher';
+import { createFinderRoutes } from './routes/finder';
 import { createMatcherRoutes, createSuggestionRoutes } from './routes/matcher';
 import { ingestRoutes } from './routes/ingest';
 import { requireAuth } from './middleware/requireAuth';
@@ -36,9 +37,10 @@ app.use('/api/contracts', requireAuth, contractRoutes);
 app.use('/api/contracts/:id/documents', requireAuth, documentLinkRoutes);
 app.use('/api/paperless', requireAuth, paperlessRoutes);
 
-const matcher = createMatcher();
+const { matcher, finder } = createMatcher();
 app.use('/api/suggestions', requireAuth, createSuggestionRoutes(matcher));
 app.use('/api/matcher', requireAuth, createMatcherRoutes(matcher));
+app.use('/api/finder', requireAuth, createFinderRoutes(finder));
 
 // Document ingestion webhook for external DMS (Paperless-ngx, Papra, ...).
 // Uses its own middleware so it can additionally accept a dedicated INGEST_TOKEN.
@@ -76,4 +78,5 @@ app.get('/', (req, res) => {
 app.listen(PORT, () => {
   // Server started successfully
   void matcher.startup();
+  void finder.startup();
 });

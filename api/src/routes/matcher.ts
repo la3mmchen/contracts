@@ -7,10 +7,12 @@ import { DOCUMENT_ROLES } from '../types/contract';
 
 const suggestionId = z.uuid();
 const documentId = z.coerce.number().int().positive();
-const contractId = z.string().min(1).max(200); // contractService checks the format
+export const contractIdSchema = z.string().min(1).max(200); // contractService checks the format
+
+export const modelSchema = z.string().regex(/^(mistral|ministral|magistral)-[a-z0-9.-]{1,60}$/);
 
 const acceptSchema = z.object({
-  contractId: contractId.optional(),
+  contractId: contractIdSchema.optional(),
   role: z.enum(DOCUMENT_ROLES).optional(),
   fields: z.array(z.string()).max(50).optional(),
 });
@@ -21,15 +23,15 @@ const runSchema = z
   .object({
     scope: z.enum(RUN_SCOPES),
     documentId: z.number().int().positive().optional(),
-    contractId: contractId.optional(),
-    model: z.string().regex(/^(mistral|ministral|magistral)-[a-z0-9.-]{1,60}$/).optional(),
+    contractId: contractIdSchema.optional(),
+    model: modelSchema.optional(),
   })
   .refine((run) => run.scope !== 'document' || run.documentId !== undefined, 'documentId is required')
   .refine((run) => run.scope !== 'contract' || run.contractId !== undefined, 'contractId is required');
 
 type Handler = (req: Request<{ id: string }>, res: Response) => Promise<unknown>;
 
-const handle = (fn: Handler) => async (req: Request<{ id: string }>, res: Response, _next: NextFunction) => {
+export const handle = (fn: Handler) => async (req: Request<{ id: string }>, res: Response, _next: NextFunction) => {
   try {
     await fn(req, res);
   } catch (error) {

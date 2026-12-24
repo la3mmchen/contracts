@@ -24,7 +24,8 @@ All endpoints below (except `/api/health` and `/api/auth/*`) require authenticat
 - `DELETE /api/contracts/:id/documents/:documentId` - Remove a link
 
 See [document-links.md](document-links.md) for the format and the review inbox, and
-[matcher.md](matcher.md) for matching documents to contracts.
+[matcher.md](matcher.md) for matching documents to contracts,
+and [contract-finder.md](contract-finder.md) for finding contracts that are missing.
 
 ### Search & Filtering
 - `GET /api/contracts?search=query` - Search contracts
