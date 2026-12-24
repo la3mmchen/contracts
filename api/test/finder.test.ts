@@ -270,7 +270,7 @@ test('Mistral answer: strict format, provider fallback, statements', async () =>
     res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(answer) } }], usage: { prompt_tokens: 5, completion_tokens: 1 } }));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const config = { apiKey: 'k', model: 'm', baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+  const config = { apiKey: 'k', model: 'm', baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, language: 'de' as const };
   const doc = { id: 1, title: 'T', created: '2026-01-01', correspondent: 'Sender', documentType: null, content: 'x'.repeat(9000) };
   try {
     answer = { kind: 'ongoing', ...finding(), provider: null };
@@ -278,6 +278,7 @@ test('Mistral answer: strict format, provider fallback, statements', async () =>
     assert.equal(result.finding!.provider, 'Sender');
     assert.equal(result.usage.inputTokens, 5);
     assert.ok(request.messages[1].content.length < 6300);
+    assert.match(request.messages[0].content, /sentence in German/);
     const schema = request.response_format.json_schema.schema;
     assert.deepEqual([...schema.required].sort(), Object.keys(schema.properties).sort());
     assert.equal((await extractFinding({ ...doc, correspondent: null }, config)).kind, 'other');

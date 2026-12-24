@@ -14,6 +14,7 @@ never changes a contract or link without someone accepting it.
 |---|---|---|
 | `MISTRAL_API_KEY` | | without it the matcher is off |
 | `MISTRAL_MODEL` | `mistral-small-latest` | |
+| `LANGUAGE` | `en` | `de`: new reasons and the built-in needs of the [overview](overview.md) are in German. Existing reasons stay as they are. |
 | `MATCHER_AUTO` | `false` | `true`: match new documents automatically |
 | `MATCHER_INTERVAL_MINUTES` | `60` | |
 | `MATCHER_REQUIRED_TAG` | | only documents with this Paperless tag, e.g. one set when tagging is done |

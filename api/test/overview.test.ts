@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import { addMonths, nextDeadline } from '../src/overview/deadlines';
-import { DEFAULT_NEEDS, listPeople } from '../src/overview/needs';
+import { DEFAULT_NEEDS, listPeople, localizeNeeds } from '../src/overview/needs';
 import { buildOverview, contractDocuments } from '../src/overview/overview';
 import { buildProposals } from '../src/overview/proposals';
 import type { Overview as OverviewType, OverviewOptions } from '../src/overview/service';
@@ -261,6 +261,18 @@ test('accept a price: changes the contract and links the document', async () => 
   await assert.rejects(overview.accept(proposal.id), { status: 404 });
 });
 
+test('built-in needs are translated both ways, own wording is kept', () => {
+  const german = localizeNeeds(DEFAULT_NEEDS, 'de');
+  assert.deepEqual(german.map((n) => n.id), DEFAULT_NEEDS.map((n) => n.id));
+  assert.deepEqual([german[1].label, german[1].group], ['Privathaftpflicht', 'Versicherungen']);
+  assert.deepEqual(localizeNeeds(german, 'en'), DEFAULT_NEEDS);
+  assert.deepEqual(localizeNeeds(german, 'de'), german);
+  const english = new Set(DEFAULT_NEEDS.map((n) => n.group));
+  assert.equal(german.some((n) => english.has(n.group)), false);
+  const own = { ...DEFAULT_NEEDS[0], label: 'My health', hint: 'mine' };
+  assert.deepEqual(localizeNeeds([own], 'de')[0], { ...own, group: 'Versicherungen' });
+});
+
 test('confirming needs, people and settings', async () => {
   const c = await create('a', { familyMember: 'Ann' });
   const overview = build();
@@ -311,7 +323,7 @@ test('Mistral: strict formats, quotes are checked, long documents keep the notic
     res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(answer) } }], usage: { prompt_tokens: 5, completion_tokens: 1 } }));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const config = { apiKey: 'k', model: 'm', baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+  const config = { apiKey: 'k', model: 'm', baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, language: 'en' as const };
   const content = `${'x '.repeat(20000)} Die Kündigungsfrist beträgt\ndrei Monate zum Ende. ${'y '.repeat(20000)}`;
   const document = { id: 1, title: 'T', created: '2026-01-01', correspondent: null, documentType: null, content };
   try {

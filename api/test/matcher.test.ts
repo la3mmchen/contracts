@@ -8,6 +8,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { pickSample } from '../src/matcher/evaluate';
 import { combine } from '../src/matcher/match';
+import { parseLanguage } from '../src/language';
 import { contractIdentifiers, matchByRules } from '../src/matcher/rules';
 import { MatchResult } from '../src/matcher/types';
 import { Contract } from '../src/types/contract';
@@ -53,6 +54,9 @@ test('number and AI have to agree', () => {
   assert.equal(other.check, 'number-and-ai-disagree');
   assert.equal(combine(rule, { ...ai, kind: 'unrelated', contractId: undefined }).check, 'number-and-ai-disagree');
   assert.equal(combine(null, ai), ai);
+  assert.equal(combine(rule, ai, 'de').reason, 'Nummer gefunden. x');
+  assert.equal(combine(rule, { ...ai, kind: 'unrelated' }, 'de').reason, 'n, die KI sagt aber „gehört zu keinem Vertrag“: x');
+  assert.deepEqual([undefined, '', 'en_US:en', 'fr', 'de', 'de_DE:en', ' DE'].map(parseLanguage), ['en', 'en', 'en', 'en', 'de', 'de', 'de']);
 });
 
 test('the sample is repeatable and fills up to the limit', () => {

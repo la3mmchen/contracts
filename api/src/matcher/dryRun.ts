@@ -6,6 +6,7 @@ import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
 import { parseArgs } from 'util';
+import { parseLanguage } from '../language';
 import { Contract } from '../types/contract';
 import { contractTag, EvaluatedDocument, pickSample, summarize } from './evaluate';
 import { matchDocument } from './match';
@@ -49,6 +50,7 @@ async function main() {
     apiKey: required('MISTRAL_API_KEY'),
     model: process.env.MISTRAL_MODEL || 'mistral-small-latest',
     baseUrl: baseUrl(process.env.MISTRAL_BASE_URL || 'https://api.mistral.ai/v1'),
+    language: parseLanguage(process.env.LANGUAGE),
   };
   const contracts = await getJson<Contract[]>(
     `${baseUrl(required('CONTRACTS_API_URL'))}/contracts`,

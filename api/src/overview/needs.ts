@@ -1,3 +1,4 @@
+import { Language } from '../language';
 import { Contract } from '../types/contract';
 import { Need, Person } from './types';
 
@@ -26,6 +27,47 @@ export const DEFAULT_NEEDS: Need[] = [
   need('Mobility', 'car-insurance', 'Car insurance', 'household', 'optional', 'Kfz-Haftpflicht, Kasko'),
   need('Mobility', 'transit', 'Public transport', 'person', 'optional', 'Deutschlandticket, Abo, BahnCard'),
 ];
+
+const GERMAN_GROUPS: Record<string, string> = {
+  Insurance: 'Versicherungen', Home: 'Wohnen', Connectivity: 'Internet & Telefon', Mobility: 'Mobilität',
+};
+
+const GERMAN: Record<string, { label: string; hint?: string }> = {
+  health: { label: 'Krankenversicherung', hint: 'Krankenversicherung; keine Zusatzversicherung' },
+  liability: { label: 'Privathaftpflicht', hint: 'Privathaftpflicht; keine Kfz- oder Gebäudehaftpflicht' },
+  disability: { label: 'Berufsunfähigkeit' },
+  retirement: { label: 'Altersvorsorge', hint: 'Altersvorsorge, Rentenversicherung, Riester, bAV, ETF-Sparplan fürs Alter' },
+  life: { label: 'Lebensversicherung' },
+  accident: { label: 'Unfallversicherung' },
+  'supplementary-health': { label: 'Krankenzusatzversicherung' },
+  contents: { label: 'Hausratversicherung' },
+  legal: { label: 'Rechtsschutzversicherung' },
+  housing: { label: 'Miete oder Baukredit' },
+  building: { label: 'Wohngebäudeversicherung' },
+  electricity: { label: 'Strom', hint: 'Stromlieferung; nicht der Verkauf von Solarstrom' },
+  heating: { label: 'Heizung' },
+  water: { label: 'Wasser' },
+  broadcasting: { label: 'Rundfunkbeitrag' },
+  internet: { label: 'Internet' },
+  mobile: { label: 'Mobilfunk' },
+  'car-insurance': { label: 'Kfz-Versicherung' },
+  transit: { label: 'Bus und Bahn' },
+};
+
+/** Translates the built-in wording, in both directions. Texts someone changed stay as they are. */
+export function localizeNeeds(needs: Need[], language: Language): Need[] {
+  const pick = <T extends string | undefined>(value: T, en: T, de: T): T =>
+    value === en || value === de ? (language === 'de' ? de : en) : value;
+  return needs.map((entry) => {
+    const [enGroup, deGroup] = Object.entries(GERMAN_GROUPS).find((pair) => pair.includes(entry.group)) ?? [entry.group, entry.group];
+    const group = pick(entry.group, enGroup, deGroup);
+    const en = DEFAULT_NEEDS.find((known) => known.id === entry.id);
+    const de = GERMAN[entry.id];
+    if (!en || !de) return { ...entry, group };
+    const hint = pick(entry.hint, en.hint, de.hint ?? en.hint);
+    return { ...entry, group, label: pick(entry.label, en.label, de.label), ...(hint && { hint }) };
+  });
+}
 
 const SHARED = /^(gemeinsam|alle|familie|haushalt|shared|joint|family|household|everyone|all)$/i;
 

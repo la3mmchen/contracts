@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { Finder } from '../finder/finder';
+import { Language } from '../language';
 import { Matcher, MatcherError } from '../matcher/matcher';
 import { costUsd, MistralAccessError } from '../matcher/mistral';
 import { PaperlessSource } from '../matcher/paperlessSource';
@@ -8,13 +9,14 @@ import { MatchDocument, Usage } from '../matcher/types';
 import { contractService } from '../services/contractService';
 import { Contract, Direction } from '../types/contract';
 import { AssignmentAnswer, AssignmentItem, OVERVIEW_VERSION } from './ask';
-import { DEFAULT_NEEDS, markKey } from './needs';
+import { DEFAULT_NEEDS, localizeNeeds, markKey } from './needs';
 import { buildOverview, ContractDocument, contractDocuments } from './overview';
 import { decisionKey, shortHash } from './proposals';
 import { CellMark, DocumentFacts, Facts, Need, OverviewRunRequest, OverviewRunSummary, OverviewState, Person, Proposal } from './types';
 
 export interface OverviewOptions {
   dir: string;
+  language?: Language;
   matcher: Pick<Matcher, 'list' | 'getRecord' | 'accept'>;
   finder: Pick<Finder, 'list'>;
   source: Pick<PaperlessSource, 'getDocument' | 'reset'> | null;
@@ -98,7 +100,7 @@ export class Overview {
   }
 
   private get needs(): Need[] {
-    return this.state.needs ?? DEFAULT_NEEDS;
+    return localizeNeeds(this.state.needs ?? DEFAULT_NEEDS, this.options.language ?? 'en');
   }
 
   private async collect() {
@@ -241,7 +243,8 @@ export class Overview {
   /** Suggest needs for contracts nobody confirmed yet, and for missing contracts. */
   private async assignAll(summary: OverviewRunSummary): Promise<void> {
     const { contracts, candidates } = await this.collect();
-    const needs = this.needs;
+    // Always asked in English, so another language gives the same answers and asks nothing again.
+    const needs = localizeNeeds(this.needs, 'en');
     const needsHash = JSON.stringify(needs.map(({ id, label, hint }) => [id, label, hint]));
     const basisOf = (item: AssignmentItem) => shortHash(`${needsHash}|${summary.model}|${item.name}|${item.company}|${item.category}`);
     const todo = contracts

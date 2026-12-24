@@ -1,3 +1,4 @@
+import { Language } from '../language';
 import { Contract, DocumentRole } from '../types/contract';
 import { MatchDocument, MatchResult } from './types';
 
@@ -44,8 +45,13 @@ export function guessRole(doc: Pick<MatchDocument, 'title' | 'documentType'>): D
   return 'other';
 }
 
+const NUMBER_FOUND: Record<Language, string> = {
+  en: 'A contract or customer number appears in the document',
+  de: 'Eine Vertrags- oder Kundennummer steht im Dokument',
+};
+
 /** Match by number. Returns null unless exactly one contract fits. */
-export function matchByRules(doc: MatchDocument, contracts: Contract[]): MatchResult | null {
+export function matchByRules(doc: MatchDocument, contracts: Contract[], language: Language = 'en'): MatchResult | null {
   const text = `${doc.title}\n${doc.content}`;
   const hits = contracts.filter((contract) =>
     contractIdentifiers(contract).some((identifier) => containsIdentifier(text, identifier))
@@ -57,6 +63,6 @@ export function matchByRules(doc: MatchDocument, contracts: Contract[]): MatchRe
     role: guessRole(doc),
     source: 'rule',
     confidence: 1,
-    reason: 'A contract or customer number appears in the document',
+    reason: NUMBER_FOUND[language],
   };
 }
