@@ -15,10 +15,11 @@ interface DisclosureProps {
   title: ReactNode;
   children: ReactNode;
   className?: string;
+  initiallyOpen?: boolean;
 }
 
-export const Disclosure = ({ title, children, className }: DisclosureProps) => {
-  const [open, setOpen] = useState(false);
+export const Disclosure = ({ title, children, className, initiallyOpen = false }: DisclosureProps) => {
+  const [open, setOpen] = useState(initiallyOpen);
   return (
     <div className={className}>
       <button

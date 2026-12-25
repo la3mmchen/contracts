@@ -8,6 +8,8 @@ import { t } from '@/i18n';
 
 /** Not "/contracts": the app takes an address with "/contracts/" for its folder on GitHub Pages. */
 export const LIST_PATH = '/all-contracts';
+/** The page with money, coverage and deadlines. The start page is the overview now. */
+export const INSIGHTS_PATH = '/insights';
 
 export const listLink = (filters: Partial<ContractFilters>) => ({
   pathname: LIST_PATH,

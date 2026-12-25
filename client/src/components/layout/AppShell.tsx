@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { Download, FileText, Inbox, Info, LayoutDashboard, LogOut, Menu, Plus, SearchCheck, Upload, type LucideIcon } from 'lucide-react';
+import { ChartNoAxesColumn, Download, FileText, Inbox, Info, LayoutDashboard, LogOut, Menu, Plus, SearchCheck, Upload, type LucideIcon } from 'lucide-react';
 import { formatNumber, t, type Messages } from '@/i18n';
 import { appConfig } from '@/config/app';
 import { useAuth } from '@/contexts/AuthContext';
@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { ScrollToTop } from '@/components/ScrollToTop';
 import { ThemeToggle } from '@/components/ThemeToggle';
-import { LIST_PATH } from '@/lib/overview';
+import { LIST_PATH, INSIGHTS_PATH } from '@/lib/overview';
 import { cn } from '@/lib/utils';
 
 interface NavItem {
@@ -26,8 +26,9 @@ interface NavItem {
   isActive: (path: string) => boolean;
 }
 
-const NAV: Record<'overview' | 'contracts' | 'review' | 'missing', NavItem> = {
-  overview: { to: '/', label: 'overview', icon: LayoutDashboard, isActive: (p) => p === '/' },
+const NAV: Record<'folder' | 'overview' | 'contracts' | 'review' | 'missing', NavItem> = {
+  folder: { to: '/', label: 'folder', icon: LayoutDashboard, isActive: (p) => p === '/' },
+  overview: { to: INSIGHTS_PATH, label: 'overview', icon: ChartNoAxesColumn, isActive: (p) => p === INSIGHTS_PATH },
   contracts: { to: LIST_PATH, label: 'contracts', icon: FileText, isActive: (p) => p === LIST_PATH || p.startsWith('/contract/') },
   review: { to: '/review', label: 'review', icon: Inbox, isActive: (p) => p === '/review' },
   missing: { to: '/missing-contracts', label: 'missing', icon: SearchCheck, isActive: (p) => p === '/missing-contracts' },
@@ -102,8 +103,10 @@ export const AppShell = () => {
   const { data: finder, error: finderError } = useFinderStatus();
   const finderProblem = !!finderError || !!finder?.error;
   useOverviewSync();
-  // null: an older server, where the list is the start page
-  const hasOverview = useOverview().data !== null;
+  // null: an older server without the overview and the insights
+  const { data: overview } = useOverview();
+  const hasOverview = overview !== null;
+  const overviewProblem = !!overview?.analysis.error;
   const [isDemo, setIsDemo] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -170,7 +173,12 @@ export const AppShell = () => {
           {t.common.addContract}
         </Button>
         <nav aria-label={t.nav.main} className="space-y-1">
-          {hasOverview && <SideLink item={NAV.overview} path={pathname} />}
+          {hasOverview && (
+            <>
+              <SideLink item={NAV.folder} path={pathname} />
+              <SideLink item={NAV.overview} path={pathname} problem={overviewProblem} />
+            </>
+          )}
           <SideLink item={NAV.contracts} path={pathname} />
           <SideLink item={NAV.review} path={pathname} count={openCount} problem={matcherProblem} />
           {(finder || finderError) && (
@@ -194,7 +202,7 @@ export const AppShell = () => {
 
       <nav aria-label={t.nav.main} className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t bg-card md:hidden">
         <div className={cn('grid', hasOverview ? 'grid-cols-5' : 'grid-cols-4')}>
-          {hasOverview && <TabLink item={NAV.overview} path={pathname} />}
+          {hasOverview && <TabLink item={NAV.folder} path={pathname} />}
           <TabLink item={NAV.contracts} path={pathname} />
           <button
             type="button"
@@ -213,10 +221,14 @@ export const AppShell = () => {
           <button
             type="button"
             onClick={() => setMoreOpen(true)}
-            className="flex h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted-foreground"
+            className={cn(
+              'relative flex h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium',
+              NAV.overview.isActive(pathname) ? 'text-primary' : 'text-muted-foreground',
+            )}
           >
             <Menu className="h-5 w-5" />
             {t.nav.more}
+            <Counter count={0} problem={overviewProblem} className="absolute left-1/2 top-0.5 ml-1.5 h-4 min-w-4 px-1 text-[10px]" />
           </button>
         </div>
       </nav>
@@ -225,6 +237,11 @@ export const AppShell = () => {
         <SheetContent side="bottom" className="pb-safe rounded-t-lg p-4">
           <SheetTitle className="px-3 pb-2">{appConfig.name}</SheetTitle>
           <SheetDescription className="sr-only">{t.nav.moreHint}</SheetDescription>
+          {/* The bar below has no room for these. */}
+          <nav className="mb-3 space-y-1 border-b pb-3" onClick={() => setMoreOpen(false)}>
+            {hasOverview && <SideLink item={NAV.overview} path={pathname} problem={overviewProblem} />}
+            {(finder || finderError) && <SideLink item={NAV.missing} path={pathname} count={finder?.counts.open} problem={finderProblem} />}
+          </nav>
           <div className="space-y-1 pb-4">{tools}</div>
         </SheetContent>
       </Sheet>

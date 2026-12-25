@@ -6,18 +6,10 @@ import { loadConfig } from './services/config'
 
 // Initialize theme to prevent flash of unstyled content
 const initializeTheme = () => {
-  const theme = localStorage.getItem('theme') || 'system';
-  const root = document.documentElement;
-  
-  if (theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-    root.classList.add('dark');
-  } else if (theme === 'sepia') {
-    root.classList.add('sepia');
-  } else if (theme === 'black-and-white') {
-    root.classList.add('black-and-white');
-  } else {
-    root.classList.add('light');
-  }
+  const theme = localStorage.getItem('theme');
+  // Anything else follows the system, also a saved theme that no longer exists.
+  const isDark = theme === 'dark' || (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.classList.add(isDark ? 'dark' : 'light');
 };
 
 // Initialize theme before rendering

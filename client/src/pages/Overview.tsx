@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { AlertCircle, ListChecks, Loader2 } from 'lucide-react';
 import { t } from '@/i18n';
 import { errorText } from '@/i18n/errors';
@@ -27,7 +27,7 @@ import Index from './Index';
 
 const INSURANCE_NEEDS = ['health', 'liability', 'disability', 'retirement', 'life', 'accident', 'supplementary-health', 'contents', 'legal'];
 
-const OverviewPage = () => {
+const Overview = () => {
   const { contracts, loading } = useContracts();
   const { openAdd, openEdit } = useContractDialogs();
   const { data, error, isLoading, isFetching, refetch, analysis, hasNew } = useStartPage();
@@ -46,7 +46,7 @@ const OverviewPage = () => {
       </div>
     );
   }
-  // An older server without the overview: the list is the start page, as before.
+  // An older server without the overview: there is only the list.
   if (data === null) return <Navigate to={LIST_PATH} replace />;
   if (!data || !analysis) {
     return (
@@ -204,10 +204,4 @@ const OverviewPage = () => {
   );
 };
 
-/** Until now the list was here, so bookmarks with filters have to lead there. */
-const StartPage = () => {
-  const { search } = useLocation();
-  return search ? <Navigate to={{ pathname: LIST_PATH, search }} replace /> : <OverviewPage />;
-};
-
-export default StartPage;
+export default Overview;

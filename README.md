@@ -13,8 +13,9 @@ The demo showcases all the features below with sample data. **No installation or
 - 📝 **Easy Contract Management** - Add, edit, and organize all your contracts in one place
 - 🏷️ **Reference Number Tracking** - Store and search important contract identifiers like purchase orders, invoice numbers, and account references
 - 💰 **Track Any Currency** - Optionally record an amount in euros (default), dollars, pounds, and 7 other major currencies
-- 🗂️ **Grouped List View** - Group contracts by category, person, or last-updated time, with collapsible sections
-- 🩺 **Overview** - A start page with what needs attention, money per month, who is covered for what, and the next chances to cancel
+- 🩺 **Grouped List View** - Group contracts by category, person, or last-updated time, with collapsible sections
+- 🩺 **Overview** - A start page with everything you have, by area of life: possible doubles, gaps and cancellation dates in plain words
+- 📊 **Insights** - What needs attention, money per month, who is covered for what, and the next chances to cancel
 - 💶 **Income Too** - Contracts that bring in money, such as solar feed-in or letting a flat, are kept apart from your costs
 - 🔗 **Dependency Warnings** - Get alerted on a contract when a connected contract is cancelled or expiring within 30 days, so you don't forget to cancel dependents
 - 🔍 **Find Anything Fast** - Search contracts by name, company, reference number, or filter by type and status
@@ -121,9 +122,15 @@ CONTRACTS_CURRENCIES="EUR,USD,GBP,JPY,CNY,INR,BRL"
 
 ### Overview
 
-The start page shows what needs attention, what your contracts cost and bring in, who is covered for what, and when you can cancel. It needs an API with the overview endpoints; without them, the app opens the contract list.
+The start page lists all contracts by area of life and asks simple questions, for example about a new price or a possible double. Like the insights, it needs an API with the overview endpoints; without them, the app opens the contract list.
 
-- **Needs and people** are edited in the app, under "Needs and people" on the overview.
+Two active contracts count as a possible double if they cover the same need for the same person. Needs where several contracts are normal (such as retirement savings or mobile phones), connected contracts and packages of one provider are left out. The answer "keep both" is kept in the browser.
+
+### Insights
+
+Insights show what needs attention, what your contracts cost and bring in, who is covered for what, and when you can cancel.
+
+- **Needs and people** are edited in the app, under "Needs and people" on the insights page.
 - **Analysis** is optional and started by hand. It sends document texts to Mistral, see [docs/overview.md](docs/overview.md).
 - **`coverage.json` is no longer used.** You can remove it and its volume mount.
 

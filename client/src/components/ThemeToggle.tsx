@@ -1,4 +1,4 @@
-import { Check, Contrast, Monitor, Moon, Palette, Sun } from 'lucide-react';
+import { Check, Monitor, Moon, Sun } from 'lucide-react';
 import { t } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -7,14 +7,12 @@ import { useTheme } from '@/hooks/useTheme';
 const THEMES = [
   { value: 'light', icon: Sun },
   { value: 'dark', icon: Moon },
-  { value: 'sepia', icon: Palette },
-  { value: 'black-and-white', icon: Contrast },
   { value: 'system', icon: Monitor },
 ] as const;
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
-  const current = THEMES.find((option) => option.value === theme) ?? THEMES[4];
+  const current = THEMES.find((option) => option.value === theme) ?? THEMES[2];
 
   return (
     <DropdownMenu>

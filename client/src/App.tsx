@@ -8,13 +8,14 @@ import ContractDetail from "./pages/ContractDetail";
 import MissingContracts from "./pages/MissingContracts";
 import Review from "./pages/Review";
 import Overview from "./pages/Overview";
+import Folder from "./pages/Folder";
 import NotFound from "./pages/NotFound";
 import { AppShell } from "@/components/layout/AppShell";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ContractsProvider } from "@/contexts/ContractsContext";
 import { ContractDialogsProvider } from "@/contexts/ContractDialogsContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
-import { LIST_PATH } from "@/lib/overview";
+import { LIST_PATH, INSIGHTS_PATH } from "@/lib/overview";
 
 const queryClient = new QueryClient();
 
@@ -33,13 +34,14 @@ const App = () => (
               <BrowserRouter basename={basename}>
                 <Routes>
                   <Route element={<AppShell />}>
-                    <Route path="/" element={<Overview />} />
+                    <Route path="/" element={<Folder />} />
+                    <Route path={INSIGHTS_PATH} element={<Overview />} />
                     <Route path={LIST_PATH} element={<Index />} />
                     <Route path="/contract/:id" element={<ContractDetail />} />
                     <Route path="/review" element={<Review />} />
                     <Route path="/missing-contracts" element={<MissingContracts />} />
                     {/* The old coverage page is now part of the overview */}
-                    <Route path="/coverage-matrix" element={<Navigate to="/" replace />} />
+                    <Route path="/coverage-matrix" element={<Navigate to={INSIGHTS_PATH} replace />} />
                     {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                     <Route path="*" element={<NotFound />} />
                   </Route>

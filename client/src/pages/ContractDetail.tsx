@@ -13,7 +13,8 @@ import { amountToInput, parseAmount } from '@/lib/amount';
 import { filterContracts, getActiveFilters, parseFilters, serializeFilters } from '@/lib/contractFilters';
 import { isIncome } from '@/lib/cost';
 import { daysUntil, formatDate } from '@/lib/dates';
-import { LIST_PATH } from '@/lib/overview';
+import { folderLink } from '@/lib/folder';
+import { LIST_PATH, INSIGHTS_PATH } from '@/lib/overview';
 import { shouldIgnoreShortcut } from '@/lib/keyboard';
 import { formatRelativeTime } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -49,7 +50,9 @@ const ContractDetail = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { search, state } = useLocation();
-  const fromOverview = (state as { from?: string } | null)?.from === 'overview';
+  const from = (state as { from?: string } | null)?.from;
+  const fromOverview = from === 'overview';
+  const fromFolder = from === 'folder';
   const { contracts, loading, updateContract } = useContracts();
   const { openEdit } = useContractDialogs();
   const contract = contracts.find((c) => c.id === id);
@@ -63,12 +66,12 @@ const ContractDetail = () => {
   const siblings = useMemo(() => filterContracts(contracts, filters), [contracts, filters]);
   const index = siblings.findIndex((c) => c.id === id);
   const goTo = useCallback((target?: Contract) => target && navigate({ pathname: `/contract/${target.id}`, search }, { state }), [navigate, search, state]);
-  const backToList = useCallback(() => navigate(fromOverview ? '/' : { pathname: LIST_PATH, search }), [navigate, search, fromOverview]);
+  const goBack = useCallback(() => navigate(fromFolder ? folderLink(id ?? '') : fromOverview ? INSIGHTS_PATH : { pathname: LIST_PATH, search }), [navigate, search, id, fromFolder, fromOverview]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (shouldIgnoreShortcut(event)) return;
-      if (event.key === 'Escape') return backToList();
+      if (event.key === 'Escape') return goBack();
       if (index < 0 || siblings.length < 2) return;
       const target = {
         ArrowLeft: siblings[index - 1],
@@ -83,7 +86,7 @@ const ContractDetail = () => {
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [backToList, goTo, id, index, siblings]);
+  }, [goBack, goTo, id, index, siblings]);
 
   if (loading) {
     return (
@@ -125,10 +128,10 @@ const ContractDetail = () => {
   return (
     <div className="space-y-5" key={contract.id}>
       <div className="flex items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" className="-ml-3 min-w-0 text-muted-foreground" onClick={backToList}>
+        <Button variant="ghost" size="sm" className="-ml-3 min-w-0 text-muted-foreground" onClick={goBack}>
           <ArrowLeft />
           <span className="truncate">
-            {fromOverview ? t.overview.title : t.detail.listWithFilters(activeFilters.map((f) => f.label).join(', '))}
+            {fromFolder ? t.folder.title : fromOverview ? t.overview.title : t.detail.listWithFilters(activeFilters.map((f) => f.label).join(', '))}
           </span>
         </Button>
         {index >= 0 && siblings.length > 1 && (
@@ -192,7 +195,7 @@ const ContractDetail = () => {
             <Pencil />
             {t.detail.edit}
           </Button>
-          <ContractActionsMenu contract={contract} detail onDeleted={() => navigate(fromOverview ? '/' : { pathname: LIST_PATH, search }, { replace: true })} />
+          <ContractActionsMenu contract={contract} detail onDeleted={() => navigate(fromFolder ? '/' : fromOverview ? INSIGHTS_PATH : { pathname: LIST_PATH, search }, { replace: true })} />
         </div>
       </header>
 

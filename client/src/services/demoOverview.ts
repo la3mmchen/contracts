@@ -67,6 +67,10 @@ demoContracts.push(
     familyMember: 'Alex', needs: ['liability'], coveredPersons: ['Emma', 'Sarah'],
     terms: { termEnd: isoIn(150), noticeValue: 3, noticeUnit: 'months', noticeTo: 'term-end', renewalMonths: 12 },
   }),
+  extra({
+    id: 'demo-liability-2', name: 'Personal liability Sarah', company: 'Second Insurance', category: 'insurance', amount: 49, frequency: 'yearly',
+    familyMember: 'Sarah', needs: ['liability'], reference: 'PL-000333',
+  }),
   extra({ id: 'demo-health', name: 'Health insurance', company: 'Example Health', category: 'insurance', amount: 210, familyMember: 'Alex', needs: ['health'] }),
   extra({ id: 'demo-power', name: 'Green electricity', company: 'Example Energy', category: 'utilities', amount: 58, familyMember: 'Family', needs: ['electricity'], terms: { noticeValue: 4, noticeUnit: 'weeks', noticeTo: 'any-time' } }),
   extra({ id: 'demo-solar', name: 'Solar feed-in', company: 'Example Grid', category: 'utilities', amount: 46, familyMember: 'Family', direction: 'income', needs: [] }),
