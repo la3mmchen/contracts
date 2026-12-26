@@ -46,7 +46,7 @@ Data is in `<matcher folder>/overview/state.json`. The log contains ids only.
 | `POST /api/overview/attention/:id/dismiss` | hide an entry; `{ "dismissed": false }` brings it back |
 | `POST /api/overview/classify` | confirm: `{ items: [{ contractId, needs, coveredPersons?, direction? }] }`; returns `{ saved, missing }` |
 | `POST /api/overview/marks` | `{ needId, person, mark }`: `not-needed`, `elsewhere` or `null`; `person` is `null` for household needs |
-| `PUT /api/overview/settings` | `{ needs?, people? }`, each replaces the whole list; `needs: null` restores the default |
+| `PUT /api/overview/settings` | `{ needs?, people? }`, each replaces the whole list; `needs: null` restores the default. People are `{ name, shared, type? }`; `type` is `adult` (default), `child` (no gap for disability and retirement) or `pet` (never a gap) |
 
 Status codes: `400` invalid input, `404` entry no longer exists, `409` contract
 changed or run active, `503` not configured or data folder not usable.

@@ -69,10 +69,12 @@ interface FoundDialogProps {
   line: FoundLine;
   contracts: Contract[];
   onClose: () => void;
+  /** Added or linked, not just closed. */
+  onDone?: () => void;
 }
 
 /** Shows what was found. Every subject becomes a contract of its own. */
-export const FoundDialog = ({ line, contracts, onClose }: FoundDialogProps) => {
+export const FoundDialog = ({ line, contracts, onClose, onDone }: FoundDialogProps) => {
   const { candidate, need } = line;
   const { create, link } = useCandidateActions();
   const { classify } = useOverviewActions();
@@ -104,6 +106,7 @@ export const FoundDialog = ({ line, contracts, onClose }: FoundDialogProps) => {
       if (need && !several) await classify.mutateAsync([{ contractId: created[0].id, needs: [need.id], coveredPersons: [] }]);
       toast({ title: t.folder.added(created.length), description: candidate.provider });
       onClose();
+      onDone?.();
     } catch (error) {
       toast({ title: t.folder.notAdded, description: errorText(error as Error), variant: 'destructive' });
       onClose();
@@ -120,7 +123,7 @@ export const FoundDialog = ({ line, contracts, onClose }: FoundDialogProps) => {
         busy={link.isPending}
         error={link.error}
         onClose={() => setLinking(false)}
-        onLink={(contractId) => link.mutate({ id: candidate.id, contractId, documentIds }, { onSuccess: onClose })}
+        onLink={(contractId) => link.mutate({ id: candidate.id, contractId, documentIds }, { onSuccess: () => { onClose(); onDone?.(); } })}
       />
     );
   }

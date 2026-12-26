@@ -3,7 +3,7 @@ import { ExternalLink, Pencil } from 'lucide-react';
 import { t } from '@/i18n';
 import { errorText } from '@/i18n/errors';
 import type { Contract } from '@/types/contract';
-import type { Need, Proposal } from '@/services/overviewService';
+import type { Need } from '@/services/overviewService';
 import { getStatusDisplayName } from '@/config/statuses';
 import { useContractDialogs } from '@/contexts/ContractDialogsContext';
 import { useContracts } from '@/contexts/ContractsContext';
@@ -11,24 +11,15 @@ import { useOverviewActions } from '@/hooks/useOverview';
 import { toast } from '@/hooks/use-toast';
 import { formatPayment, isIncome } from '@/lib/cost';
 import { formatDate } from '@/lib/dates';
+import { askAbout } from '@/lib/focus';
 import type { ContractLine, Double } from '@/lib/folder';
-import { describeDeadline, describeNotice } from '@/lib/overview';
+import { describeDeadline } from '@/lib/overview';
 import { NativeSelect } from '@/components/overview/Parts';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { FolderDocuments } from './FolderDocuments';
 import { Question } from './Question';
-
-const askAbout = ({ kind, current, proposed }: Proposal): string => {
-  const { questions } = t.folder;
-  if (kind === 'price') return questions.price(formatPayment(proposed), current.amount ? formatPayment(current) : null);
-  if (kind === 'ended') {
-    const date = proposed.endDate ?? current.endDate;
-    return questions.ended(date ? formatDate(date) : null);
-  }
-  return questions.terms(describeNotice(proposed.terms), proposed.terms?.termEnd ? formatDate(proposed.terms.termEnd) : null);
-};
 
 interface ContractSheetProps {
   contract: Contract;

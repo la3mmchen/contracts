@@ -12,9 +12,12 @@ export interface Need {
   hint?: string; // helps the AI to tell similar needs apart
 }
 
+export const PERSON_TYPES = ['adult', 'child', 'pet'] as const;
+
 export interface Person {
   name: string;
   shared: boolean; // e.g. "family": contracts of this "person" cover everyone
+  type?: (typeof PERSON_TYPES)[number]; // decides what can be a gap, not set: adult
 }
 
 /** What one document says about its contract. */

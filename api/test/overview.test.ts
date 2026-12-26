@@ -10,7 +10,7 @@ import { DEFAULT_NEEDS, listPeople, localizeNeeds } from '../src/overview/needs'
 import { buildOverview, contractDocuments } from '../src/overview/overview';
 import { buildProposals } from '../src/overview/proposals';
 import type { Overview as OverviewType, OverviewOptions } from '../src/overview/service';
-import type { Facts, OverviewState } from '../src/overview/types';
+import type { Facts, OverviewState, Person } from '../src/overview/types';
 
 const TODAY = '2026-12-24';
 const facts = (extra: Partial<Facts> = {}): Facts => ({
@@ -126,6 +126,27 @@ test('coverage per person: own, shared, suggested, marked, gap', () => {
   assert.deepEqual(coverage.otherContractIds, ['misc']);
   assert.deepEqual(assignments.map((a) => [a.contractId, a.needs]), [['maybe', ['disability']]]);
   assert.deepEqual(listPeople(contracts).filter((p) => p.shared).map((p) => p.name), ['gemeinsam']);
+});
+
+test('children and pets have fewer gaps', () => {
+  const contracts = [
+    contract('family', { familyMember: 'gemeinsam', needs: ['liability'] }), contract('vet', { familyMember: 'Cat', needs: ['health'] }),
+    contract('own', { familyMember: 'Kid', needs: ['retirement'] }),
+  ];
+  const statuses = (people: Person[]) => {
+    const { coverage } = overviewOf(contracts, { state: emptyState({ people }) });
+    return Object.fromEntries(['Ann', 'Kid', 'Cat'].map((name) => [
+      name, ['health', 'liability', 'disability', 'retirement'].map((id) => coverage.needs.find((n) => n.id === id)!.cells.find((c) => c.person === name)?.status),
+    ]));
+  };
+  const people = ['Ann', 'Kid', 'Cat'].map((name) => ({ name, shared: false }));
+  assert.deepEqual(statuses(people), {
+    Ann: ['gap', 'shared', 'gap', 'gap'], Kid: ['gap', 'shared', 'gap', 'covered'], Cat: ['covered', 'shared', 'gap', 'gap'],
+  });
+  const typed: Person[] = [people[0], { ...people[1], type: 'child' }, { ...people[2], type: 'pet' }];
+  assert.deepEqual(statuses(typed), {
+    Ann: ['gap', 'shared', 'gap', 'gap'], Kid: ['gap', 'shared', 'none', 'covered'], Cat: ['covered', 'none', 'none', 'none'],
+  });
 });
 
 test('attention list, dismissing is per document', () => {

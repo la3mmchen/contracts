@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
-import { AlertCircle, ChevronRight, Loader2, Search } from 'lucide-react';
+import { AlertCircle, ArrowRight, ChevronDown, ChevronRight, Loader2, Search } from 'lucide-react';
 import { formatNumber, t } from '@/i18n';
 import { errorText } from '@/i18n/errors';
 import type { CellMark, NeedRow } from '@/services/overviewService';
@@ -8,6 +8,7 @@ import { getStatusDisplayName } from '@/config/statuses';
 import { useContractDialogs } from '@/contexts/ContractDialogsContext';
 import { useContracts } from '@/contexts/ContractsContext';
 import { useCandidateActions, useFinderStatus, useOpenCandidates } from '@/hooks/useFinder';
+import { useFocusTasks } from '@/hooks/useFocusTasks';
 import { useOverview, useOverviewActions } from '@/hooks/useOverview';
 import { toast } from '@/hooks/use-toast';
 import { daysUntil, formatDate } from '@/lib/dates';
@@ -19,6 +20,7 @@ import {
   matchesFilter,
   matchesSearch,
   saveAcceptedDoubles,
+  type Area,
   type ContractLine,
   type Double,
   type FolderFilter,
@@ -26,6 +28,7 @@ import {
   type Line,
   type NeedLine,
 } from '@/lib/folder';
+import { ROUND_SIZE } from '@/lib/focus';
 import { LIST_PATH } from '@/lib/overview';
 import { cn } from '@/lib/utils';
 import { smartApi } from '@/services/smartApi';
@@ -44,6 +47,8 @@ const Marks = ({ line, filter }: { line: ContractLine; filter: FolderFilter }) =
   const isOver = !!ended || proposals.some((p) => p.kind === 'ended');
   const questions = proposals.filter((p) => p.kind !== 'ended').length;
   const isSoon = !!deadline?.cancelBy && (daysUntil(deadline.cancelBy) ?? 999) <= 90;
+  // The plain list stays calm. Questions wait in the round, and on the contract itself.
+  if (filter === 'all') return isSoon && !isOver ? <Chip tone="warning">{t.folder.marks.cancelBy(formatDate(deadline!.cancelBy!))}</Chip> : null;
   return (
     <>
       {isOver && <Chip tone="warning">{t.folder.marks.ended}</Chip>}
@@ -102,6 +107,21 @@ const FoundRow = ({ line, busy, onOpen, onDismiss }: { line: FoundLine; busy: bo
   );
 };
 
+/** Says that there is something to do, but not how much is left in total. */
+const FocusBanner = () => {
+  const { tasks } = useFocusTasks();
+  if (!tasks?.length) return null;
+  return (
+    <Link to="/focus" className="flex items-center gap-4 rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 hover:bg-primary/10">
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">{t.focus.banner(Math.min(tasks.length, ROUND_SIZE))}</span>
+        <span className="block text-sm text-muted-foreground">{t.focus.bannerText}</span>
+      </span>
+      <ArrowRight className="h-5 w-5 shrink-0 text-primary" aria-hidden />
+    </Link>
+  );
+};
+
 const FolderList = () => {
   const { contracts, loading, refresh } = useContracts();
   const { openAdd } = useContractDialogs();
@@ -113,6 +133,7 @@ const FolderList = () => {
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState<FolderFilter>('all');
   const [search, setSearch] = useState('');
+  const [openAreas, setOpenAreas] = useState<string[]>([]);
   const [accepted, setAccepted] = useState(loadAcceptedDoubles);
   const [needLine, setNeedLine] = useState<NeedLine | null>(null);
   const [foundLine, setFoundLine] = useState<FoundLine | null>(null);
@@ -144,6 +165,11 @@ const FolderList = () => {
     .map((area) => ({ ...area, lines: area.lines.filter((l) => matchesFilter(l, filter) && (!term || matchesSearch(l, area.name, term))) }))
     .filter((area) => area.lines.length > 0);
   const ended = filter === 'all' ? folder.ended.filter((c) => !term || matchesContract(c, term)) : [];
+
+  // Whoever searches or filters wants to see the hits right away.
+  const isNarrowed = !!term || filter !== 'all';
+  const isOpen = (name: string) => isNarrowed || openAreas.includes(name);
+  const countContracts = (area: Area) => new Set(area.lines.flatMap((l) => (l.kind === 'contract' ? l.contract.id : []))).size;
 
   const selected = contracts.find((c) => c.id === params.get('contract'));
   const selectedAreas = folder.areas.filter((a) => a.lines.some((l) => l.kind === 'contract' && l.contract.id === selected?.id));
@@ -225,7 +251,7 @@ const FolderList = () => {
         subtitle={isGap ? '' : t.folder.elsewhere}
         persons={line.persons.join(', ')}
         muted={!isGap}
-        marks={isGap && <Chip tone="warning">{t.folder.marks.gap}</Chip>}
+        marks={isGap && <Chip>{t.folder.marks.gap}</Chip>}
         onClick={() => setNeedLine(line)}
       />
     );
@@ -233,6 +259,7 @@ const FolderList = () => {
 
   return (
     <div className="space-y-5">
+      <FocusBanner />
       <div className="space-y-3">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -271,8 +298,20 @@ const FolderList = () => {
       )}
       {areas.map((area) => (
         <section key={area.name} className="overflow-hidden rounded-lg border bg-card">
-          <h2 className="border-b px-4 py-3 text-base font-semibold">{area.name}</h2>
-          <ul className="divide-y">{area.lines.map(renderLine)}</ul>
+          <h2>
+            <button
+              type="button"
+              aria-expanded={isOpen(area.name)}
+              disabled={isNarrowed}
+              onClick={() => setOpenAreas(isOpen(area.name) ? openAreas.filter((name) => name !== area.name) : [...openAreas, area.name])}
+              className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left text-base font-semibold enabled:hover:bg-accent/60"
+            >
+              <span className="min-w-0 flex-1 break-words">{area.name}</span>
+              <span className="text-sm font-normal tabular-nums text-muted-foreground">{t.focus.contracts(countContracts(area))}</span>
+              {!isNarrowed && <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', isOpen(area.name) && 'rotate-180')} aria-hidden />}
+            </button>
+          </h2>
+          {isOpen(area.name) && <ul className="divide-y border-t">{area.lines.map(renderLine)}</ul>}
         </section>
       ))}
 

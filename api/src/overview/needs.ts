@@ -73,6 +73,12 @@ const SHARED = /^(gemeinsam|alle|familie|haushalt|shared|joint|family|household|
 
 export const samePerson = (a?: string, b?: string) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
 
+const ADULTS_ONLY = ['disability', 'retirement'];
+
+/** Nobody misses a pension for a child, or anything at all for a pet. */
+export const canBeGap = (need: Need, person: Person | null) =>
+  need.importance !== 'optional' && person?.type !== 'pet' && !(person?.type === 'child' && ADULTS_ONLY.includes(need.id));
+
 /** Marks survive a different spelling of the name. */
 export const markKey = (needId: string, person: string | null) => `${needId}|${(person ?? '').trim().toLowerCase()}`;
 

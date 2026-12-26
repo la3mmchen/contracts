@@ -21,10 +21,14 @@ export interface Need {
   hint?: string;
 }
 
+export type PersonType = 'adult' | 'child' | 'pet';
+
 export interface Person {
   name: string;
   /** For example "family": contracts of this "person" cover everyone. */
   shared: boolean;
+  /** Decides what can be a gap. Not set: adult. */
+  type?: PersonType;
 }
 
 export interface Proposal {

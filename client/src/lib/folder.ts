@@ -109,7 +109,7 @@ const describePersons = (contract: Contract, people: Person[], coversEveryone: b
   if (own && isSharedPerson(people, own)) return own;
   const covered = contract.coveredPersons ?? [];
   const names = [own, ...covered].filter((name): name is string => !!name);
-  const single = people.filter((p) => !p.shared);
+  const single = people.filter((p) => !p.shared && p.type !== 'pet');
   const everyone = single.length > 1 && single.every((p) => names.some((name) => samePerson(name, p.name)));
   return coversEveryone || everyone || covered.some((name) => isSharedPerson(people, name)) ? t.folder.everyone : names.join(', ');
 };

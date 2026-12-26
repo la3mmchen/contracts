@@ -3,7 +3,7 @@ import { ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { t } from '@/i18n';
 import { errorText } from '@/i18n/errors';
 import type { Contract } from '@/types/contract';
-import type { Need, OverviewSettings, Person } from '@/services/overviewService';
+import type { Need, OverviewSettings, Person, PersonType } from '@/services/overviewService';
 import { useOverviewActions } from '@/hooks/useOverview';
 import { toast } from '@/hooks/use-toast';
 import { samePerson, slugify } from '@/lib/overview';
@@ -92,6 +92,8 @@ const NeedEditor = ({ need, groups, open, onToggle, onChange, onRemove }: NeedEd
   </li>
 );
 
+const PERSON_TYPES: PersonType[] = ['adult', 'child', 'pet'];
+
 interface SettingsDialogProps {
   needs: Need[];
   people: Person[];
@@ -126,7 +128,7 @@ export const SettingsDialog = ({ needs: savedNeeds, people: savedPeople, contrac
     });
   const submit = () => {
     const cleanNeeds = needs.map((n) => ({ ...n, label: n.label.trim(), group: n.group.trim() }));
-    const cleanPeople = people.map(({ name, shared }) => ({ name: name.trim(), shared }));
+    const cleanPeople = people.map(({ name, shared, type }) => ({ name: name.trim(), shared, ...(!shared && type && { type }) }));
     const incomplete = cleanNeeds.find((n) => !n.label || !n.group);
     if (incomplete) {
       setTab('needs');
@@ -213,6 +215,19 @@ export const SettingsDialog = ({ needs: savedNeeds, people: savedPeople, contrac
                     </Button>
                   )}
                 </div>
+                {!p.shared && (
+                  <NativeSelect
+                    aria-label={t.settings.personType(p.name)}
+                    value={p.type ?? 'adult'}
+                    onChange={(e) => updatePerson(p.key, { type: e.target.value as PersonType })}
+                  >
+                    {PERSON_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {t.settings.personTypes[type]}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                )}
                 <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
                   <Checkbox checked={p.shared} onCheckedChange={(next) => updatePerson(p.key, { shared: next === true })} />
                   {t.settings.standsForAll}

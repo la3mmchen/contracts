@@ -11,6 +11,7 @@ import { useMatcherStatus } from '@/hooks/useMatcher';
 import { useOverview, useOverviewSync } from '@/hooks/useOverview';
 import { useSuggestions } from '@/hooks/useReview';
 import { smartApi } from '@/services/smartApi';
+import { Disclosure } from '@/components/overview/Parts';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { ScrollToTop } from '@/components/ScrollToTop';
@@ -97,7 +98,7 @@ export const AppShell = () => {
   const { authEnabled, logout } = useAuth();
   const { refresh, exportContracts, importContracts } = useContracts();
   const { openAdd } = useContractDialogs();
-  const { openCount, error: inboxError } = useSuggestions();
+  const { error: inboxError } = useSuggestions();
   const matcher = useMatcherStatus();
   const matcherProblem = !!inboxError || !!matcher.error || !!matcher.data?.error;
   const { data: finder, error: finderError } = useFinderStatus();
@@ -127,6 +128,16 @@ export const AppShell = () => {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
+
+  const isAdvanced = [NAV.overview, NAV.review, NAV.missing].some((item) => item.isActive(pathname));
+  const hasProblem = overviewProblem || matcherProblem || finderProblem;
+  const advanced = (
+    <>
+      {hasOverview && <SideLink item={NAV.overview} path={pathname} problem={overviewProblem} />}
+      <SideLink item={NAV.review} path={pathname} problem={matcherProblem} />
+      {(finder || finderError) && <SideLink item={NAV.missing} path={pathname} problem={finderProblem} />}
+    </>
+  );
 
   const tools = (
     <>
@@ -176,14 +187,13 @@ export const AppShell = () => {
           {hasOverview && (
             <>
               <SideLink item={NAV.folder} path={pathname} />
-              <SideLink item={NAV.overview} path={pathname} problem={overviewProblem} />
             </>
           )}
           <SideLink item={NAV.contracts} path={pathname} />
-          <SideLink item={NAV.review} path={pathname} count={openCount} problem={matcherProblem} />
-          {(finder || finderError) && (
-            <SideLink item={NAV.missing} path={pathname} count={finder?.counts.open} problem={finderProblem} />
-          )}
+          {/* The workshop: needed now and then, so it does not ask for attention. */}
+          <Disclosure key={String(isAdvanced)} initiallyOpen={isAdvanced || hasProblem} title={t.nav.advanced} className="px-0 pt-3 [&>button]:px-3">
+            {advanced}
+          </Disclosure>
         </nav>
         <div className="mt-auto space-y-1 border-t pt-3">{tools}</div>
       </aside>
@@ -201,7 +211,7 @@ export const AppShell = () => {
       </main>
 
       <nav aria-label={t.nav.main} className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t bg-card md:hidden">
-        <div className={cn('grid', hasOverview ? 'grid-cols-5' : 'grid-cols-4')}>
+        <div className={cn('grid', hasOverview ? 'grid-cols-4' : 'grid-cols-3')}>
           {hasOverview && <TabLink item={NAV.folder} path={pathname} />}
           <TabLink item={NAV.contracts} path={pathname} />
           <button
@@ -212,23 +222,17 @@ export const AppShell = () => {
             <Plus className="h-5 w-5" />
             {t.common.add}
           </button>
-          <TabLink
-            item={{ ...NAV.review, isActive: (p) => NAV.review.isActive(p) || NAV.missing.isActive(p) }}
-            path={pathname}
-            count={openCount}
-            problem={matcherProblem || finderProblem}
-          />
           <button
             type="button"
             onClick={() => setMoreOpen(true)}
             className={cn(
               'relative flex h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium',
-              NAV.overview.isActive(pathname) ? 'text-primary' : 'text-muted-foreground',
+              isAdvanced ? 'text-primary' : 'text-muted-foreground',
             )}
           >
             <Menu className="h-5 w-5" />
             {t.nav.more}
-            <Counter count={0} problem={overviewProblem} className="absolute left-1/2 top-0.5 ml-1.5 h-4 min-w-4 px-1 text-[10px]" />
+            <Counter count={0} problem={hasProblem} className="absolute left-1/2 top-0.5 ml-1.5 h-4 min-w-4 px-1 text-[10px]" />
           </button>
         </div>
       </nav>
@@ -239,8 +243,7 @@ export const AppShell = () => {
           <SheetDescription className="sr-only">{t.nav.moreHint}</SheetDescription>
           {/* The bar below has no room for these. */}
           <nav className="mb-3 space-y-1 border-b pb-3" onClick={() => setMoreOpen(false)}>
-            {hasOverview && <SideLink item={NAV.overview} path={pathname} problem={overviewProblem} />}
-            {(finder || finderError) && <SideLink item={NAV.missing} path={pathname} count={finder?.counts.open} problem={finderProblem} />}
+            {advanced}
           </nav>
           <div className="space-y-1 pb-4">{tools}</div>
         </SheetContent>

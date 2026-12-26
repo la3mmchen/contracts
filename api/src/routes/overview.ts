@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { AttentionItem } from '../overview/overview';
 import { Overview } from '../overview/service';
-import { Proposal } from '../overview/types';
+import { PERSON_TYPES, Proposal } from '../overview/types';
 import { paperlessService } from '../services/paperlessService';
 import { Contract, DIRECTIONS, NOTICE_TARGETS, NOTICE_UNITS } from '../types/contract';
 import { contractIdSchema, handle, modelSchema } from './matcher';
@@ -45,7 +45,7 @@ const settingsSchema = z.object({
     importance: z.enum(['essential', 'recommended', 'optional']),
     hint: z.string().trim().max(200).optional(),
   })).min(1).max(100).refine((needs) => isUnique(needs.map((need) => need.id)), 'Need ids must be unique').nullable().optional(),
-  people: z.array(z.object({ name, shared: z.boolean() })).max(30)
+  people: z.array(z.object({ name, shared: z.boolean(), type: z.enum(PERSON_TYPES).optional() })).max(30)
     .refine((people) => isUnique(people.map((person) => person.name)), 'Names must be unique').optional(),
 });
 

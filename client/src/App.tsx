@@ -9,6 +9,7 @@ import MissingContracts from "./pages/MissingContracts";
 import Review from "./pages/Review";
 import Overview from "./pages/Overview";
 import Folder from "./pages/Folder";
+import Focus from "./pages/Focus";
 import NotFound from "./pages/NotFound";
 import { AppShell } from "@/components/layout/AppShell";
 import { AuthProvider } from "@/contexts/AuthContext";
@@ -39,6 +40,7 @@ const App = () => (
                     <Route path={LIST_PATH} element={<Index />} />
                     <Route path="/contract/:id" element={<ContractDetail />} />
                     <Route path="/review" element={<Review />} />
+                    <Route path="/focus" element={<Focus />} />
                     <Route path="/missing-contracts" element={<MissingContracts />} />
                     {/* The old coverage page is now part of the overview */}
                     <Route path="/coverage-matrix" element={<Navigate to={INSIGHTS_PATH} replace />} />

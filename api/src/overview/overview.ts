@@ -2,9 +2,9 @@ import { Candidate } from '../finder/types';
 import { MatchRecord } from '../matcher/types';
 import { Contract, Direction, DocumentRole } from '../types/contract';
 import { nextDeadline } from './deadlines';
-import { listPeople, markKey, samePerson } from './needs';
+import { canBeGap, listPeople, markKey, samePerson } from './needs';
 import { buildProposals, monthlyAmount, shortHash } from './proposals';
-import { CellMark, DocumentFacts, Need, OverviewState, Proposal } from './types';
+import { CellMark, DocumentFacts, Need, OverviewState, Person, Proposal } from './types';
 
 /** A document that belongs to a contract: linked, or an unflagged suggestion. */
 export interface ContractDocument {
@@ -115,15 +115,17 @@ export function buildOverview(input: {
   const sharedNames = people.filter((person) => person.shared).map((person) => person.name);
   const isShared = (name?: string) => !name?.trim() || sharedNames.some((shared) => samePerson(shared, name));
 
-  const cellFor = (need: Need, person: string | null): CoverageCell => {
+  const cellFor = (need: Need, who: Person | null): CoverageCell => {
+    const person = who?.name ?? null;
     const hits = sorted
       .filter((entry) => entry.needs.includes(need.id))
       .map((entry) => {
         const { familyMember, coveredPersons = [] } = entry.contract;
         const own = person === null || samePerson(familyMember, person);
-        const shared =
-          isShared(familyMember) || entry.coversEveryone ||
-          coveredPersons.some((name) => samePerson(name, person ?? '') || isShared(name));
+        const named = coveredPersons.some((name) => samePerson(name, person ?? ''));
+        // A contract for the whole family does not include the pets.
+        const forAll = who?.type !== 'pet' && (isShared(familyMember) || entry.coversEveryone || coveredPersons.some(isShared));
+        const shared = named || forAll;
         return { entry, own, covers: own || shared, sure: entry.confirmed && !entry.contract.draft };
       })
       .filter((hit) => hit.covers);
@@ -132,12 +134,12 @@ export function buildOverview(input: {
     const status: CellStatus =
       sure.some((hit) => hit.own) ? 'covered'
       : sure.length > 0 ? 'shared'
-      : mark ?? (hits.length > 0 ? 'to-confirm' : need.importance === 'optional' ? 'none' : 'gap');
+      : mark ?? (hits.length > 0 ? 'to-confirm' : canBeGap(need, who) ? 'gap' : 'none');
     return { person, status, contractIds: hits.map((hit) => hit.entry.contract.id) };
   };
   const rows = needs.map((need) => ({
     ...need,
-    cells: need.scope === 'household' ? [cellFor(need, null)] : persons.map((person) => cellFor(need, person.name)),
+    cells: need.scope === 'household' ? [cellFor(need, null)] : persons.map((person) => cellFor(need, person)),
     // Not in the app yet, but the contract finder saw something that fits.
     missingCandidateIds: candidates.filter((c) => state.needsForMissing[c.id]?.includes(need.id)).map((c) => c.id),
   }));

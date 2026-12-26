@@ -187,26 +187,28 @@ const build = (): Overview => {
     };
   });
 
-  const cellFor = (row: Need, person: string | null): CoverageCell => {
+  const cellFor = (row: Need, who: Person | null): CoverageCell => {
+    const person = who?.name ?? null;
     const hits = sorted
       .filter((e) => e.needs.includes(row.id))
       .map((e) => {
         const { familyMember, coveredPersons = [], draft } = e.contract;
         const own = person === null || same(familyMember, person);
-        const covers = own || isShared(familyMember) || e.coversEveryone || coveredPersons.some((name) => same(name, person) || isShared(name));
+        const covers = own || coveredPersons.some((name) => same(name, person)) ||
+          (who?.type !== 'pet' && (isShared(familyMember) || e.coversEveryone || coveredPersons.some(isShared)));
         return { id: e.contract.id, own, covers, sure: e.confirmed && !draft };
       })
       .filter((hit) => hit.covers);
     const sure = hits.filter((hit) => hit.sure);
     let status: CoverageCell['status'];
     if (sure.length > 0) status = sure.some((hit) => hit.own) ? 'covered' : 'shared';
-    else status = marks.get(markKey(row.id, person)) ?? (hits.length > 0 ? 'to-confirm' : row.importance === 'optional' ? 'none' : 'gap');
+    else status = marks.get(markKey(row.id, person)) ?? (hits.length > 0 ? 'to-confirm' : row.importance === 'optional' || who?.type === 'pet' || (who?.type === 'child' && ['disability', 'retirement'].includes(row.id)) ? 'none' : 'gap');
     return { person, status, contractIds: hits.map((hit) => hit.id) };
   };
   const openEntries = demoFinder.list('open');
   const rows = needs.map((row) => ({
     ...row,
-    cells: row.scope === 'household' ? [cellFor(row, null)] : everyone.filter((p) => !p.shared).map((p) => cellFor(row, p.name)),
+    cells: row.scope === 'household' ? [cellFor(row, null)] : everyone.filter((p) => !p.shared).map((p) => cellFor(row, p)),
     missingCandidateIds: openEntries.filter((e) => row.id === 'contents' && e.subjects.includes('Household insurance')).map((e) => e.id),
   }));
   const relevant = rows.filter((row) => row.importance !== 'optional').flatMap((row) => row.cells);
